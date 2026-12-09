@@ -1,0 +1,2257 @@
+{
+  "version": 1,
+  "evidence": "local_builders",
+  "remoteVerified": false,
+  "liveCandidate": {
+    "nameProvidedByToros": "Copy of Toros-Tij app",
+    "appInstanceId": "7144425",
+    "controlUrl": "https://app.singular.live/appinstances/7144425/control",
+    "outputUrl": null,
+    "subCompositionId": null,
+    "isolationVerified": false,
+    "contractVerified": false,
+    "writeAuthorized": false
+  },
+  "pilot": {
+    "overlayKey": "overlay_8",
+    "sheetName": "Resultados",
+    "fields": [
+      {
+        "key": "Equipo 1",
+        "label": "Equipo visitante",
+        "cell": "B3",
+        "maxLength": 32,
+        "required": true,
+        "format": "line",
+        "example": "Águilas"
+      },
+      {
+        "key": "Marcador1",
+        "label": "Carreras visitante",
+        "cell": "C3",
+        "maxLength": 3,
+        "required": true,
+        "format": "score",
+        "example": 5
+      },
+      {
+        "key": "Description izquierda",
+        "label": "Destacados visitante",
+        "cell": "D3",
+        "maxLength": 240,
+        "required": false,
+        "format": "multiline",
+        "example": "J. NÚÑEZ\n(2 H, 1 HR)"
+      },
+      {
+        "key": "Equipo 2",
+        "label": "Equipo local",
+        "cell": "B4",
+        "maxLength": 32,
+        "required": true,
+        "format": "line",
+        "example": "Toros"
+      },
+      {
+        "key": "Marcador2",
+        "label": "Carreras local",
+        "cell": "C4",
+        "maxLength": 3,
+        "required": true,
+        "format": "score",
+        "example": 7
+      },
+      {
+        "key": "Descipcion derecha",
+        "label": "Destacados local",
+        "cell": "D4",
+        "maxLength": 240,
+        "required": false,
+        "format": "multiline",
+        "example": "L. GARCÍA\n(3 H, 2 CP)"
+      },
+      {
+        "key": "PG-PD",
+        "label": "Etiquetas de decisión",
+        "cell": "B7",
+        "maxLength": 24,
+        "required": false,
+        "format": "multiline",
+        "example": "PG\nPD"
+      },
+      {
+        "key": "jugadores",
+        "label": "Lanzadores de decisión",
+        "cell": "C7",
+        "maxLength": 120,
+        "required": false,
+        "format": "multiline",
+        "example": "- A. PÉREZ (1-0)\n- R. DÍAZ (0-1)"
+      },
+      {
+        "key": "estadio",
+        "label": "Estadio, asistencia y duración",
+        "cell": "B10",
+        "maxLength": 110,
+        "required": false,
+        "format": "line",
+        "example": "ESTADIO- CHEVRON  A- 12,000  D- 3:05"
+      }
+    ]
+  },
+  "overlays": [
+    {
+      "key": "main_player",
+      "name": "Ficha principal de jugador",
+      "referenceSubCompositionId": "-P4ykk26D5g-4HCNPfBb",
+      "sandboxSubCompositionId": null,
+      "source": "Stats API y recursos BSF",
+      "layout": "Una ficha, métricas en pares etiqueta/valor",
+      "builder": "buildMainPlayerPayload",
+      "fields": [
+        {
+          "key": "Title",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Name_League",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Team Name",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Relevos",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Num_Relevos",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Entradas",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Num_Entradas",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "PCLAWHIP",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Num_PCLAWHIP",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Bateo Contra",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Num_Bateo Contra",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "KBB",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Num_KBB",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "HOLDS",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Num_HOLDS",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "*Juego con Cardenales de",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Img_Roel_Ramirez",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Video Clip",
+          "kind": "video",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Bodymovin Loop",
+          "kind": "animation",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "overlay_1",
+      "name": "Ficha de jugador",
+      "referenceSubCompositionId": "4813e7dc-fa3e-459b-ad65-34e477d63f76",
+      "sandboxSubCompositionId": null,
+      "source": "Stats API y recursos BSF",
+      "layout": "Una ficha, listas de etiquetas y valores alineadas",
+      "builder": "buildOverlay1PlayerPayload",
+      "fields": [
+        {
+          "key": "Titulo",
+          "kind": "styledText",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Equipo",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Information_Right_Multiline",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Valores_Multilinea",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Line Inferior",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Img_Roel_Ramirez",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Video Clip",
+          "kind": "video",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "overlay_2",
+      "name": "Standing de 10 equipos",
+      "referenceSubCompositionId": "03dbba3a-b283-47d6-acaf-db26975335e6",
+      "sandboxSubCompositionId": null,
+      "source": "Stats API: standings",
+      "layout": "Una fila por equipo; columnas de tabla unidas con saltos de línea",
+      "builder": "buildOverlay2Standing10Payload",
+      "fields": [
+        {
+          "key": "Titulo",
+          "kind": "styledText",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Information_Right_Multiline",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "G",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "P",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "PCT",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "JV",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "PTS",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Img_Roel_Ramirez",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Image",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Video Clip",
+          "kind": "video",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "overlay_3",
+      "name": "Comparativa de dos columnas",
+      "referenceSubCompositionId": "91dd5782-5e48-4472-8e1b-30fde02783d9",
+      "sandboxSubCompositionId": null,
+      "source": "Stats API o registro histórico local",
+      "layout": "Bloques izquierdo y derecho; filas independientes con nombre y valor",
+      "builder": "buildOverlay3Compare2ColsPayload",
+      "fields": [
+        {
+          "key": "Titulo",
+          "kind": "styledText",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Jugadores 1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Hits 1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Jugadores 2",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Hits 2",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Img_Roel_Ramirez",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Image",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Video Clip",
+          "kind": "video",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "overlay_4",
+      "name": "Cuatro destacados",
+      "referenceSubCompositionId": "c2622f06-b0d0-4816-ba9e-93e4ecfe95f3",
+      "sandboxSubCompositionId": null,
+      "source": "Stats API: estadísticas",
+      "layout": "Una fila por tarjeta; nombre e información",
+      "builder": "buildOverlay4StandoutsPayload",
+      "fields": [
+        {
+          "key": "Titulo",
+          "kind": "styledText",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Img_Roel_Ramirez",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Video Clip",
+          "kind": "video",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Jugador 1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Informacion 1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Jugador 2",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Informacion 2",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Jugador 3",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Informacion 3",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Jugador 4",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Informacion 4",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "overlay_5",
+      "name": "Playoffs de ocho equipos",
+      "referenceSubCompositionId": "83150026-00db-490d-b5f3-6cfdf7dd7452",
+      "sandboxSubCompositionId": null,
+      "source": "Stats API: standings por división",
+      "layout": "Cuatro bloques numerados de equipos y cifras; revisar la distribución en Composer",
+      "builder": "buildOverlay5Playoffs8Payload",
+      "fields": [
+        {
+          "key": "Titulo",
+          "kind": "styledText",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "IMG VS",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "IMG VS2",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "central",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Image",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Video Clip",
+          "kind": "video",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Equipo 1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "stats 1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Equipo 2",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "stats 2",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Equipo 3",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "stats 3",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Equipo 4",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "stats 4",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "overlay_6",
+      "name": "Standing de ocho equipos con logos",
+      "referenceSubCompositionId": "14cffa3b-61f8-4592-9e3a-6ff1952133b1",
+      "sandboxSubCompositionId": null,
+      "source": "Stats API: standings",
+      "layout": "Una fila por equipo; cinco columnas de texto y logos fijos por posición",
+      "builder": "buildOverlay6Standing8LogosPayload",
+      "fields": [
+        {
+          "key": "Titulo",
+          "kind": "styledText",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Equipos",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "G",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "P",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "PCT",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "JV",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Img_Central",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Image",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Video Clip",
+          "kind": "video",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Img 1",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img 2",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img 3",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img 4",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img 5",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img 6",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img 7",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img 8",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "overlay_7",
+      "name": "Resultados de ayer",
+      "referenceSubCompositionId": "4893753a-8655-49fb-9bf0-21a7e4858413",
+      "sandboxSubCompositionId": null,
+      "source": "Stats API: calendario y resultados",
+      "layout": "Una fila por partido, hasta cuatro; equipos y marcadores por lado",
+      "builder": "buildOverlay7YesterdaySummaryPayload",
+      "fields": [
+        {
+          "key": "Titulo",
+          "kind": "styledText",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Img_Central",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Video Clip",
+          "kind": "video",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "E1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "E2",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "M1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "M2",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "VS1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img1",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img2",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "E3",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "E4",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "M3",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "M4",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "VS 2",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img3",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img4",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "E5",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "E6",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "M5",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "M6",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "VS 3",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img5",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img6",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "E7",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "E8",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "M7",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "M8",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "VS 4",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img7",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img8",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "overlay_8",
+      "name": "Resultado de ayer detallado",
+      "referenceSubCompositionId": "860c9efd-c125-4ad7-b9e8-94a88981467d",
+      "sandboxSubCompositionId": null,
+      "source": "Stats API: calendario, feed y jugadas; foto/configuración BSF",
+      "layout": "Un partido; dos equipos, decisiones, destacados y estadio",
+      "builder": "buildOverlay8GameDetailPayload",
+      "fields": [
+        {
+          "key": "Titulo",
+          "kind": "styledText",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Equipo 1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": 32,
+          "pilotRequired": true
+        },
+        {
+          "key": "Equipo 2",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": 32,
+          "pilotRequired": true
+        },
+        {
+          "key": "ImgEquipo 1",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "ImgEquipo 2",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Marcador1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": 3,
+          "pilotRequired": true
+        },
+        {
+          "key": "Marcador2",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": 3,
+          "pilotRequired": true
+        },
+        {
+          "key": "PG-PD",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": 24,
+          "pilotRequired": false
+        },
+        {
+          "key": "jugadores",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": 120,
+          "pilotRequired": false
+        },
+        {
+          "key": "Description izquierda",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": 240,
+          "pilotRequired": false
+        },
+        {
+          "key": "Descipcion derecha",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": 240,
+          "pilotRequired": false
+        },
+        {
+          "key": "estadio",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": 110,
+          "pilotRequired": false
+        },
+        {
+          "key": "Img_Central",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Image",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Video Clip",
+          "kind": "video",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "overlay_9",
+      "name": "Juegos para hoy",
+      "referenceSubCompositionId": "e4bf7b3e-6d7f-46f8-bf6a-da3b02d7c297",
+      "sandboxSubCompositionId": null,
+      "source": "Stats API: calendario",
+      "layout": "Una fila por encuentro, hasta cinco; enfrentamiento y hora, incluidos TIJ y CDMX",
+      "builder": "buildOverlay9GamesTodayPayload",
+      "fields": [
+        {
+          "key": "Titulo",
+          "kind": "styledText",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Fecha",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Img_Roel_Ramirez",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Video Clip",
+          "kind": "video",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Enfrentamiento1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Hora1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img1",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img2",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Enfrentamiento2",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Hora2",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img3",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img4",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Enfrentamiento3",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Hora3",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img5",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img6",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Enfrentamiento4",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Hora4",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img7",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img8",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Enfrentamiento5",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Hora5",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img9",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "img10",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "overlay_10",
+      "name": "Tres nominados o premiados",
+      "referenceSubCompositionId": "9454e7b4-3f34-465f-a80b-331b47a0e75b",
+      "sandboxSubCompositionId": null,
+      "source": "Parámetros manuales, registros y estadísticas/premios de MLB",
+      "layout": "Una fila por tarjeta; nombre y descripción",
+      "builder": "buildOverlay10Awards3CardsPayload",
+      "fields": [
+        {
+          "key": "Titulo",
+          "kind": "styledText",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Nombre 1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Nombre 2",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Nombre 3",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Descripcion 1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Descripcion 2",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Description 3",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Image 1",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Imagen2",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Imagen 3",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Cuadro_Background",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Video Clip",
+          "kind": "video",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "overlay_11",
+      "name": "Lista de dos columnas",
+      "referenceSubCompositionId": "-P3dvERXV-J_I-B_Rb8Z",
+      "sandboxSubCompositionId": null,
+      "source": "Stats API o listas manuales e históricas",
+      "layout": "Una fila por registro; nombre y valor unidos por columna",
+      "builder": "buildOverlay11List2ColsPayload",
+      "fields": [
+        {
+          "key": "Titulo",
+          "kind": "styledText",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Nombres",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Valores",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Img",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Video Clip",
+          "kind": "video",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "overlay_12",
+      "name": "Lista de dos columnas con encabezados editables",
+      "referenceSubCompositionId": "d763377f-0d18-4341-bbeb-85623843adb3",
+      "sandboxSubCompositionId": null,
+      "source": "Stats API o listas manuales e históricas",
+      "layout": "Encabezados separados y una fila por registro",
+      "builder": "buildOverlay12List2ColsHeadersPayload",
+      "fields": [
+        {
+          "key": "Titulo",
+          "kind": "styledText",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Nombre",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Año",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Nombres",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Valores",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Img_Roel_Ramirez",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Video Clip",
+          "kind": "video",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "overlay_13",
+      "name": "Veteranos",
+      "referenceSubCompositionId": "3cb5a265-3ae3-4f54-94a8-ce449221a307",
+      "sandboxSubCompositionId": null,
+      "source": "Stats API de jugadores",
+      "layout": "Una fila por jugador; nombre, equipo y edad",
+      "builder": "buildOverlay13Or15VeteransPayload",
+      "fields": [
+        {
+          "key": "Titulo",
+          "kind": "styledText",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Jugadores 1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Equipos",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Edad",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Img_Roel_Ramirez",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Image",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Video Clip",
+          "kind": "video",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "overlay_14",
+      "name": "Tabla de premios históricos",
+      "referenceSubCompositionId": "3d2e3237-34d8-416a-a31f-fe9bd01eb8d2",
+      "sandboxSubCompositionId": null,
+      "source": "Stats API de premios y equipos",
+      "layout": "Una fila por premio; año, jugador, posición y equipo",
+      "builder": "buildOverlay14AwardsTable4ColsPayload",
+      "fields": [
+        {
+          "key": "Titulo",
+          "kind": "styledText",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Año",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Jugadores 1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Posiciones",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Equipo",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Img_Roel_Ramirez",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Image",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Video Clip",
+          "kind": "video",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "overlay_15",
+      "name": "Veteranos, variante",
+      "referenceSubCompositionId": "3737a449-6392-4a24-900e-04ed694e7e95",
+      "sandboxSubCompositionId": null,
+      "source": "Stats API de jugadores",
+      "layout": "Una fila por jugador; nombre, equipo y edad",
+      "builder": "buildOverlay13Or15VeteransPayload",
+      "fields": [
+        {
+          "key": "Titulo",
+          "kind": "styledText",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Jugadores 1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Equipos",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Edad",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Img_Roel_Ramirez",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Image",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Video Clip",
+          "kind": "video",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "overlay_16",
+      "name": "Tabla flexible de cuatro columnas",
+      "referenceSubCompositionId": "17ada1c3-d5ba-434e-84a5-79178a4f03ea",
+      "sandboxSubCompositionId": null,
+      "source": "Stats API de jugadores",
+      "layout": "Una fila por registro; dos datos, equipo y edad",
+      "builder": "buildOverlay16Table4ColsPayload",
+      "fields": [
+        {
+          "key": "Titulo",
+          "kind": "styledText",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "DATOS 1",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "DATOS 2",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Equipos",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Edad",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Img_Roel_Ramirez",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Image",
+          "kind": "image",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "Video Clip",
+          "kind": "video",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "lower_third",
+      "name": "Lower third de dos líneas",
+      "referenceSubCompositionId": "a8a5b908-3129-4e5a-889f-b027282797b0",
+      "sandboxSubCompositionId": null,
+      "source": "Parámetros manuales",
+      "layout": "Una fila por rótulo; dos líneas",
+      "builder": "buildLowerThirdPayload",
+      "fields": [
+        {
+          "key": "1_LINE",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "2_LINE",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    },
+    {
+      "key": "lower_third_medio",
+      "name": "Lower third de dos personas",
+      "referenceSubCompositionId": "0bf6655e-660b-40ba-a529-f171b300df8f",
+      "sandboxSubCompositionId": null,
+      "source": "Parámetros manuales",
+      "layout": "Una fila por persona; nombre y cargo en cada lado",
+      "builder": "buildLowerThirdMedioPayload",
+      "fields": [
+        {
+          "key": "NAME IZQ",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "CARGO IZQ",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "NAME DER",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        },
+        {
+          "key": "CARGO DER",
+          "kind": "text",
+          "payloadType": "string",
+          "singularControlType": null,
+          "singularRequired": null,
+          "recommendedMaxLength": null,
+          "pilotRequired": null
+        }
+      ]
+    }
+  ]
+}

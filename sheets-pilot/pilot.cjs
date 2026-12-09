@@ -11,6 +11,15 @@ function problem(status, message) {
   return Object.assign(new Error(message), { status });
 }
 
+function singularProblem(detail) {
+  return Object.assign(new Error('Comprobación de Singular'), { singularDetail: detail });
+}
+
+function reportSingularProblem(error) {
+  const detail = error.singularDetail ? ' ' + error.singularDetail : '';
+  return problem(502, 'No se pudo confirmar el contrato de la copia Singular.' + detail);
+}
+
 function validate(values) {
   if (!values || typeof values !== 'object' || Array.isArray(values) ||
       Object.keys(values).some(key => !fields.has(key))) {
@@ -38,42 +47,72 @@ function validate(values) {
 function createSingular({ apiBase, token, appId, subId, fetchFn = fetch }) {
   const subUrl = apiBase + '/' + encodeURIComponent(token);
   async function request(path, options = {}) {
-    const response = await fetchFn(subUrl + path, {
-      ...options, redirect: 'error', signal: AbortSignal.timeout(7000)
-    });
+    const stage = { '': 'Metadatos', '/model': 'Modelo', '/control': 'Control' }[path];
+    let response;
+    try {
+      response = await fetchFn(subUrl + path, {
+        ...options, redirect: 'error', signal: AbortSignal.timeout(7000)
+      });
+    } catch {
+      throw singularProblem(stage + ' sin respuesta.');
+    }
     if (!response.ok) {
-      throw Object.assign(new Error('Respuesta de Singular'), {
+      throw Object.assign(singularProblem(stage + ' respondió HTTP ' + response.status + '.'), {
         rejected: response.status >= 400 && response.status < 500
       });
     }
-    return response.json();
+    try { return await response.json(); } catch {
+      throw singularProblem(stage + ' devolvió una respuesta que no es JSON.');
+    }
   }
-  async function read() {
-    const data = await request('/control');
-    const overlay = data.find(item => item.subCompositionId === subId && !item.mainComposition);
+  function controlSnapshot(data) {
+    if (!Array.isArray(data)) throw singularProblem('Respuesta de control sin lista de subcomposiciones.');
+    const overlay = data.find(item => item?.subCompositionId === subId && !item.mainComposition);
     if (!overlay?.payload || typeof overlay.state !== 'string' || Array.isArray(overlay.payload) ||
-        typeof overlay.payload !== 'object') throw new Error('Subcomposición');
+        typeof overlay.payload !== 'object') throw singularProblem('El control no devolvió estado y payload para el ID seleccionado.');
     return { state: overlay.state, payload: overlay.payload };
   }
+  async function read() {
+    return controlSnapshot(await request('/control'));
+  }
   async function check() {
-    const [metadata, model, snapshot] = await Promise.all([request(''), request('/model'), read()]);
-    if (String(metadata.id) !== appId || !metadata.compositionId) throw new Error('Instancia inesperada');
+    const metadata = await request('');
+    if (String(metadata?.id) !== appId) throw singularProblem('El token corresponde a otra instancia o no devolvió su ID.');
+    if (!metadata.compositionId) throw singularProblem('La instancia no devolvió un ID de composición.');
+    const [model, control] = await Promise.all([request('/model'), request('/control')]);
+    if (!Array.isArray(model)) throw singularProblem('Respuesta de modelo sin lista de composiciones.');
     const queue = [...model];
-    let overlay;
+    const compositions = [];
     while (queue.length) {
       const item = queue.shift();
-      if (item.id === subId) {
-        overlay = item;
-        break;
-      }
-      queue.push(...(item.subcompositions || []));
+      if (!item || typeof item !== 'object') continue;
+      compositions.push(item);
+      if (Array.isArray(item.subcompositions)) queue.push(...item.subcompositions);
     }
+    const overlay = compositions.find(item => item.id === subId);
+    if (!overlay || !Array.isArray(control) || !control.some(item => item?.subCompositionId === subId && !item.mainComposition)) {
+      const controlIds = new Set(Array.isArray(control) ? control.filter(item => item && !item.mainComposition)
+        .map(item => item.subCompositionId) : []);
+      const candidates = compositions.filter(item => typeof item.id === 'string' &&
+        /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(item.id) && controlIds.has(item.id) &&
+        Array.isArray(item.model) && fieldEntries.filter(([key]) => item.model.some(node => node?.id === key)).length >= 5)
+        .slice(0, 8).map(item => item.id);
+      throw singularProblem('El ID seleccionado no aparece en modelo y control.' +
+        (candidates.length ? ' IDs candidatos de Resultados: ' + candidates.join(', ') + '.' : ''));
+    }
+    const snapshot = controlSnapshot(control);
+    const mismatches = [];
     for (const [key, field] of fieldEntries) {
-      const node = overlay?.model?.find(candidate => candidate.id === key);
+      const node = Array.isArray(overlay.model) && overlay.model.find(candidate => candidate?.id === key);
       const type = String(node?.type ?? '').toLowerCase().replace(/[\s_-]/g, '');
-      if ((type !== 'textarea' && !(type === 'text' && field.format !== 'multiline')) ||
-          typeof snapshot.payload[key] !== 'string') throw new Error('Contrato de texto');
+      if (!node) mismatches.push(key + ' (ausente del modelo)');
+      else if (type !== 'textarea' && !(type === 'text' && field.format !== 'multiline')) {
+        mismatches.push(key + ' (tipo ' + (type === 'text' ? 'text' : 'incompatible') + ')');
+      } else if (typeof snapshot.payload[key] !== 'string') {
+        mismatches.push(key + ' (valor ' + (own(snapshot.payload, key) ? typeof snapshot.payload[key] : 'ausente') + ')');
+      }
     }
+    if (mismatches.length) throw singularProblem('Campos incompatibles: ' + mismatches.join(', ') + '.');
     return snapshot;
   }
   async function patch(payload) {
@@ -125,16 +164,16 @@ function createPilot({ db, identify, singular, documentId, subId, previewKey, wr
     try {
       await singular.check();
       res.json({ status: 'conectado', source: 'google_sheets', mode: 'manual', overlay: pilot.overlayKey, writesEnabled });
-    } catch {
-      throw problem(502, 'No se pudo confirmar el contrato de la copia Singular.');
+    } catch (error) {
+      throw reportSingularProblem(error);
     }
   });
   router.get('/historial', (req, res) => res.json({ history: history.all() }));
   router.post('/validar', async (req, res) => {
     const payload = validate(req.body?.values);
     let before;
-    try { before = await singular.check(); } catch {
-      throw problem(502, 'No se pudo confirmar el contrato de la copia Singular.');
+    try { before = await singular.check(); } catch (error) {
+      throw reportSingularProblem(error);
     }
     const requestId = randomUUID();
     const changes = Object.entries(payload).filter(([key, value]) => value !== before.payload[key])

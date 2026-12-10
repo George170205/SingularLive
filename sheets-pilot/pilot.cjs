@@ -26,13 +26,16 @@ function validate(values, template = pilot) {
   }
 
   const payload = {};
-  for (const [key, { label, required, format, maxLength }] of fields) {
+  for (const [key, { label, required, format, maxLength, cells }] of fields) {
     const raw = own(values, key) ? values[key] : '';
     if (raw === '' && !required) continue;
     const validType = typeof raw === 'string' || (format === 'score' && typeof raw === 'number');
     if (!validType) throw problem(400, 'Tipo inválido en ' + label + '.');
-    const value = String(raw).replace(/\r\n?/g, '\n').trim();
-    if (!value && !required) continue;
+    const normalized = String(raw).replace(/\r\n?/g, '\n');
+    const value = cells?.length > 1
+      ? normalized.split('\n').map(line => line.trim()).join('\n').trimEnd()
+      : normalized.trim();
+    if (!value.trim() && !required) continue;
     if (!value || [...value].length > maxLength || /[<>\u0000-\u0009\u000b-\u001f\u007f]/u.test(value) ||
         (format !== 'multiline' && value.includes('\n')) ||
         (format === 'score' && !/^(0|[1-9][0-9]{0,2})$/.test(value))) {

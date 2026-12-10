@@ -1,0 +1,216 @@
+const BSF = {"pilot":{"sheetName":"Resultados","fields":[{"key":"Equipo 1","cell":"B3"},{"key":"Marcador1","cell":"C3"},{"key":"Description izquierda","cell":"D3"},{"key":"Equipo 2","cell":"B4"},{"key":"Marcador2","cell":"C4"},{"key":"Descipcion derecha","cell":"D4"},{"key":"PG-PD","cell":"B7"},{"key":"jugadores","cell":"C7"},{"key":"estadio","cell":"B10"}]}};
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('TOROS SINGULAR')
+    .addItem('Verificar conexión', 'verificarConexion')
+    .addItem('Consultar plantillas', 'consultarPlantillas')
+    .addItem('Preparar capturas QA', 'prepararCapturasBSF')
+    .addItem('Validar datos', 'validarCaptura')
+    .addItem('Actualizar Singular', 'actualizarSingular')
+    .addItem('Consultar estado', 'consultarEstado')
+    .addItem('Consultar historial', 'consultarHistorial')
+    .addToUi();
+}
+
+function mostrarIdentidadBSF() {
+  const token = ScriptApp.getIdentityToken();
+  if (!token) throw new Error('Autoriza la identidad de Google para continuar.');
+  const claims = token.split('.')[1];
+  const decoded = Utilities.newBlob(Utilities.base64DecodeWebSafe(claims)).getDataAsString('UTF-8');
+  const { aud, sub } = JSON.parse(decoded);
+  SpreadsheetApp.getUi().alert('Datos de instalación', 'aud: ' + aud + '\nsub: ' + sub,
+    SpreadsheetApp.getUi().ButtonSet.OK);
+}
+
+function requestBSF(path, body) {
+  const origin = (PropertiesService.getScriptProperties().getProperty('BSF_PILOT_ORIGIN') || '').trim();
+  if (!/^https:\/\/[a-z0-9.-]+$/i.test(origin)) throw new Error('Falta el origen HTTPS del piloto.');
+  const token = ScriptApp.getIdentityToken();
+  if (!token) throw new Error('Autoriza la identidad de Google para continuar.');
+  const options = {
+    method: body ? 'post' : 'get',
+    headers: { Authorization: 'Bearer ' + token, 'X-BSF-Document': SpreadsheetApp.getActive().getId() },
+    followRedirects: false, muteHttpExceptions: true
+  };
+  if (body) {
+    options.contentType = 'application/json';
+    options.payload = JSON.stringify(body);
+  }
+  let response;
+  try {
+    response = UrlFetchApp.fetch(origin + '/api/bsf/sheets/' + path, options);
+  } catch {
+    throw new Error('No se pudo contactar al piloto. Consulta el historial antes de reintentar.');
+  }
+  let data;
+  try { data = JSON.parse(response.getContentText()); } catch {
+    throw new Error('El piloto devolvió una respuesta inesperada.');
+  }
+  if (response.getResponseCode() !== 200) throw new Error(data.message || 'La solicitud fue rechazada.');
+  return data;
+}
+
+function capturaBSF(sheet, template) {
+  const grid = sheet.getRange('A1:F' + (template.sections
+    ? template.sections.reduce((last, section) => last + section.rowCount + 2, 2) : 10));
+  const values = grid.getValues();
+  const formulas = grid.getFormulas();
+  const result = Object.fromEntries(template.fields.map(field => {
+    const cells = field.cells || [field.cell];
+    const items = cells.map(cell => {
+      const row = Number(cell.slice(1)) - 1;
+      const column = cell.charCodeAt(0) - 65;
+      if (formulas[row][column]) throw new Error('Usa un valor literal en ' + cell + '.');
+      const value = values[row][column];
+      if (typeof value !== 'string' && typeof value !== 'number') throw new Error('Revisa el dato en ' + cell + '.');
+      if (cells.length > 1 && /[\r\n]/.test(String(value))) throw new Error('Captura una sola línea por fila en ' + cell + '.');
+      return value;
+    });
+    return [field.key, cells.length > 1 ? items.join('\n').trimEnd() : items[0]];
+  }));
+  return template === BSF.pilot ? { values: result } : { overlay: template.overlayKey, values: result };
+}
+
+function plantillaActivaBSF(sheet) {
+  if (sheet.getName() === BSF.pilot.sheetName) return BSF.pilot;
+  const template = requestBSF('plantillas').templates.find(item => item.sheetName === sheet.getName());
+  if (!template) throw new Error('Abre una pestaña de captura QA.');
+  return template;
+}
+
+function resumenBSF(preview) {
+  return preview.changes.length ? preview.changes.map(change =>
+    change.label + '\nAntes: ' + change.before + '\nDespués: ' + change.after).join('\n\n') : 'Sin cambios.';
+}
+
+function estadoBSF(status, message) {
+  const sheet = SpreadsheetApp.getActive().getSheetByName('Estado');
+  if (!sheet) return;
+  const now = new Date();
+  sheet.getRange('A3:C3').setValues([[status, message, now]]);
+  if (status === 'enviado') sheet.getRange('D3').setValue(now);
+}
+
+function onEdit(event) {
+  const sheet = event.range.getSheet();
+  if (sheet.getName() !== BSF.pilot.sheetName && !sheet.getDeveloperMetadata().some(item => item.getKey() === 'BSF_QA_OVERLAY')) return;
+  estadoBSF('borrador', 'Captura editada.');
+}
+
+function accionBSF(action) {
+  const ui = SpreadsheetApp.getUi();
+  try { action(ui); } catch (error) {
+    estadoBSF('error', error.message);
+    ui.alert(error.message);
+  }
+}
+
+function verificarConexion() {
+  accionBSF(ui => {
+    const data = requestBSF('estado');
+    ui.alert('Copia de prueba verificada · ' + data.overlay);
+  });
+}
+
+function consultarPlantillas() {
+  accionBSF(ui => ui.alert(requestBSF('plantillas?verificar=1').templates.map(t =>
+    t.sheetName + (t.available === false ? ' · pendiente' : ' · ' + t.fields.length + ' campos')).join('\n')));
+}
+
+function prepararCapturasBSF() {
+  accionBSF(ui => {
+    const templates = requestBSF('plantillas?verificar=1').templates.filter(t => t.available && t.sections);
+    if (!templates.length) throw new Error('El backend de QA todavía no ofrece capturas adicionales.');
+    const book = SpreadsheetApp.getActive();
+    const created = [];
+    for (const template of templates) {
+      if (book.getSheetByName(template.sheetName)) continue;
+      const sheet = book.insertSheet(template.sheetName);
+      sheet.addDeveloperMetadata('BSF_QA_OVERLAY', template.overlayKey);
+      sheet.setFrozenRows(2).setHiddenGridlines(true);
+      const width = Math.max(...template.sections.map(s => s.headers.length));
+      sheet.setColumnWidths(1, width, 161);
+      const height = 2 + template.sections.reduce((sum, s) => sum + s.rowCount + 2, 0);
+      const grid = sheet.getRange(1, 1, height, width);
+      grid.setWrap(true).setVerticalAlignment('middle');
+      sheet.getRange(1, 1, 1, width).merge().setValue(template.sheetName + ' · QA')
+        .setFontSize(15).setFontWeight('bold').setFontColor('#172e43');
+      sheet.setRowHeight(1, 34);
+      let row = 2;
+      for (const section of template.sections) {
+        sheet.getRange(row, 1, 1, section.headers.length).setValues([section.headers])
+          .setBackground('#1e3a50').setFontColor('#ffffff').setFontWeight('bold');
+        sheet.getRange(row + 1, 1, section.rowCount, section.headers.length).setNumberFormat('@').setBackground('#eef1f4');
+        row += section.rowCount + 2;
+      }
+      const textCells = template.fields.filter(f => f.format !== 'score').flatMap(f => f.cells);
+      const scores = template.fields.filter(f => f.format === 'score').flatMap(f => f.cells);
+      if (textCells.length) sheet.getRangeList(textCells).setBackground('#dceefc');
+      if (scores.length) sheet.getRangeList(scores).setBackground('#dceefc').setNumberFormat('0');
+      sheet.getRange(height, 1, 1, width).merge()
+        .setValue('Edita las celdas azules. Un campo vacío conserva su valor en QA. Ctrl + Enter inserta un salto en campos multilínea.')
+        .setFontColor('#435a6b');
+      sheet.setRowHeight(height, 42);
+      created.push(template.sheetName);
+    }
+    ui.alert('Capturas QA listas · ' + created.length + ' nuevas de ' + templates.length + ' verificadas.');
+  });
+}
+
+function validarCaptura() {
+  accionBSF(ui => {
+    const sheet = SpreadsheetApp.getActiveSheet();
+    const template = plantillaActivaBSF(sheet);
+    const preview = requestBSF('validar', capturaBSF(sheet, template));
+    estadoBSF('validado', preview.changes.length + ' campos con cambios.');
+    ui.alert('Vista previa · ' + template.sheetName, resumenBSF(preview), ui.ButtonSet.OK);
+  });
+}
+
+function actualizarSingular() {
+  accionBSF(ui => {
+    const sheet = SpreadsheetApp.getActiveSheet();
+    const template = plantillaActivaBSF(sheet);
+    const preview = requestBSF('validar', capturaBSF(sheet, template));
+    estadoBSF('validado', preview.changes.length + ' campos con cambios.');
+    if (!preview.changes.length) {
+      ui.alert('El overlay ya contiene los valores indicados.');
+      return;
+    }
+    const answer = ui.alert('Confirmar envío a QA · ' + template.sheetName, resumenBSF(preview), ui.ButtonSet.YES_NO);
+    if (answer !== ui.Button.YES) return;
+    const result = requestBSF('actualizar', {
+      requestId: preview.requestId, revision: preview.revision, ...capturaBSF(sheet, template)
+    });
+    estadoBSF(result.status, result.message);
+    ui.alert(result.message);
+  });
+}
+
+function consultarEstado() {
+  accionBSF(ui => {
+    const [status, message, activity, lastSent] = SpreadsheetApp.getActive()
+      .getSheetByName('Estado').getRange('A3:D3').getDisplayValues()[0];
+    ui.alert('Estado de la hoja', [
+      'Captura: ' + status, message, 'Última actividad: ' + (activity || 'Sin registro'),
+      'Último envío verificado: ' + (lastSent || 'Sin registro')
+    ].join('\n'), ui.ButtonSet.OK);
+  });
+}
+
+function consultarHistorial() {
+  accionBSF(ui => {
+    const rows = requestBSF('historial').history.map(record =>
+      [record.id, record.status, record.message, record.created_at]);
+    const sheet = SpreadsheetApp.getActive().getSheetByName('Historial');
+    const end = sheet.getLastRow();
+    const existing = end > 2 ? sheet.getRange(3, 1, end - 2, 4).getValues() : [];
+    const records = new Map(existing.filter(row => row[0]).map(row => [row[0], row]));
+    for (const row of rows) records.set(row[0], row);
+    const combined = [...records.values()].sort((a, b) => new Date(b[3]) - new Date(a[3]));
+    if (sheet.getMaxRows() < 2 + combined.length) sheet.insertRowsAfter(sheet.getMaxRows(), combined.length);
+    if (combined.length) sheet.getRange(3, 1, combined.length, 4).setValues(combined);
+    SpreadsheetApp.getActive().setActiveSheet(sheet);
+    ui.alert(combined.length + ' registros de sincronización.');
+  });
+}

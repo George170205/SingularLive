@@ -3,8 +3,6 @@ const { isDeepStrictEqual } = require('node:util');
 const express = require('express');
 const { pilot } = require('../OVERLAY_FIELD_MAPPING.json');
 
-const fields = new Map(pilot.fields.map(field => [field.key, field]));
-const fieldEntries = [...fields.entries()];
 const own = (object, key) => Object.hasOwn(object, key);
 
 function problem(status, message) {
@@ -20,14 +18,15 @@ function reportSingularProblem(error) {
   return problem(502, 'No se pudo confirmar el contrato de la copia Singular.' + detail);
 }
 
-function validate(values) {
+function validate(values, template = pilot) {
+  const fields = new Map(template.fields.map(field => [field.key, field]));
   if (!values || typeof values !== 'object' || Array.isArray(values) ||
       Object.keys(values).some(key => !fields.has(key))) {
     throw problem(400, 'La captura contiene campos que no están autorizados.');
   }
 
   const payload = {};
-  for (const [key, { label, required, format, maxLength }] of fieldEntries) {
+  for (const [key, { label, required, format, maxLength }] of fields) {
     const raw = own(values, key) ? values[key] : '';
     if (raw === '' && !required) continue;
     const validType = typeof raw === 'string' || (format === 'score' && typeof raw === 'number');
@@ -44,7 +43,7 @@ function validate(values) {
   return payload;
 }
 
-function createSingular({ apiBase, token, appId, subId, fetchFn = fetch }) {
+function createSingular({ apiBase, token, appId, subId, compositionId, fetchFn = fetch }) {
   const subUrl = apiBase + '/' + encodeURIComponent(token);
   async function request(path, options = {}) {
     const stage = { '': 'Metadatos', '/model': 'Modelo', '/control': 'Control' }[path];
@@ -65,17 +64,14 @@ function createSingular({ apiBase, token, appId, subId, fetchFn = fetch }) {
       throw singularProblem(stage + ' devolvió una respuesta que no es JSON.');
     }
   }
-  function controlSnapshot(data) {
+  function controlSnapshot(data, target) {
     if (!Array.isArray(data)) throw singularProblem('Respuesta de control sin lista de subcomposiciones.');
-    const overlay = data.find(item => item?.subCompositionId === subId && !item.mainComposition);
+    const overlay = data.find(item => item?.subCompositionId === target && !item.mainComposition);
     if (!overlay?.payload || typeof overlay.state !== 'string' || Array.isArray(overlay.payload) ||
         typeof overlay.payload !== 'object') throw singularProblem('El control no devolvió estado y payload para el ID seleccionado.');
     return { state: overlay.state, payload: overlay.payload };
   }
-  async function read() {
-    return controlSnapshot(await request('/control'));
-  }
-  async function check() {
+  async function inspect() {
     const metadata = await request('');
     const reportedAppId = String(metadata?.id);
     if (reportedAppId !== appId) {
@@ -84,7 +80,9 @@ function createSingular({ apiBase, token, appId, subId, fetchFn = fetch }) {
         : 'Los metadatos de Singular no devolvieron un ID de instancia válido.';
       throw singularProblem(detail);
     }
-    if (!metadata.compositionId) throw singularProblem('La instancia no devolvió un ID de composición.');
+    if (!metadata.compositionId || (compositionId && String(metadata.compositionId) !== compositionId)) {
+      throw singularProblem('La composición no coincide con la copia de QA.');
+    }
     const [model, control] = await Promise.all([request('/model'), request('/control')]);
     if (!Array.isArray(model)) throw singularProblem('Respuesta de modelo sin lista de composiciones.');
     const queue = [...model];
@@ -95,43 +93,84 @@ function createSingular({ apiBase, token, appId, subId, fetchFn = fetch }) {
       compositions.push(item);
       if (Array.isArray(item.subcompositions)) queue.push(...item.subcompositions);
     }
-    const overlay = compositions.find(item => item.id === subId);
-    if (!overlay || !Array.isArray(control) || !control.some(item => item?.subCompositionId === subId && !item.mainComposition)) {
+    return { compositions, control };
+  }
+  function contract(template, { compositions, control }, target) {
+    const overlay = compositions.find(item => item.id === target);
+    if (!overlay || !Array.isArray(control) || !control.some(item => item?.subCompositionId === target && !item.mainComposition)) {
       const controlIds = new Set(Array.isArray(control) ? control.filter(item => item && !item.mainComposition)
         .map(item => item.subCompositionId) : []);
       const candidates = compositions.filter(item => typeof item.id === 'string' &&
         /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(item.id) && controlIds.has(item.id) &&
-        Array.isArray(item.model) && fieldEntries.filter(([key]) => item.model.some(node => node?.id === key)).length >= 5)
+        Array.isArray(item.model) && template.fields.filter(({ key }) => item.model.some(node => node?.id === key)).length >= 5)
         .slice(0, 8).map(item => item.id);
       throw singularProblem('El ID seleccionado no aparece en modelo y control.' +
         (candidates.length ? ' IDs candidatos de Resultados: ' + candidates.join(', ') + '.' : ''));
     }
-    const snapshot = controlSnapshot(control);
-    const mismatches = [];
-    for (const [key, field] of fieldEntries) {
+    const snapshot = controlSnapshot(control, target);
+    const supported = new Map();
+    const mismatches = new Map();
+    for (const { key, format, cells } of template.fields) {
       const node = Array.isArray(overlay.model) && overlay.model.find(candidate => candidate?.id === key);
       const type = String(node?.type ?? '').toLowerCase().replace(/[\s_-]/g, '');
-      if (!node) mismatches.push(key + ' (ausente del modelo)');
-      else if (type !== 'textarea' && !(type === 'text' && field.format !== 'multiline')) {
-        mismatches.push(key + ' (tipo ' + (type === 'text' ? 'text' : 'incompatible') + ')');
+      if (!node) mismatches.set(key, key + ' (ausente del modelo)');
+      else if (type !== 'textarea' && !(type === 'text' &&
+        (template !== pilot ? !(cells?.length > 1) : format !== 'multiline'))) {
+        mismatches.set(key, key + ' (tipo ' + (type === 'text' ? 'text' : 'incompatible') + ')');
       } else if (typeof snapshot.payload[key] !== 'string') {
-        mismatches.push(key + ' (valor ' + (own(snapshot.payload, key) ? typeof snapshot.payload[key] : 'ausente') + ')');
+        mismatches.set(key, key + ' (valor ' + (own(snapshot.payload, key) ? typeof snapshot.payload[key] : 'ausente') + ')');
+      } else {
+        supported.set(key, type);
       }
     }
-    if (mismatches.length) throw singularProblem('Campos incompatibles: ' + mismatches.join(', ') + '.');
-    return snapshot;
+    return { snapshot, supported, mismatches };
   }
-  async function patch(payload) {
+  async function patch(payload, target) {
     const result = await request('/control', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify([{ subCompositionId: subId, payload }])
+      body: JSON.stringify([{ subCompositionId: target, payload }])
     });
     if (result.success !== true) {
       throw Object.assign(new Error('Confirmación de Singular'), { rejected: result.success === false });
     }
   }
-  return { check, read, patch };
+  function forTemplate(template) {
+    const target = template.subId || subId;
+    return {
+      async check(values = {}) {
+        const result = contract(template, await inspect(), target);
+        const required = template === pilot ? template.fields.map(field => field.key) : Object.keys(values);
+        const incompatible = required.filter(key => result.mismatches.has(key)).map(key => result.mismatches.get(key));
+        if (incompatible.length) throw singularProblem('Campos incompatibles: ' + incompatible.join(', ') + '.');
+        for (const [key, value] of Object.entries(values)) {
+          if (result.supported.get(key) === 'text' && value.includes('\n')) {
+            throw problem(400, 'El campo ' + key + ' admite una sola línea en Singular.');
+          }
+        }
+        if (!result.supported.size) throw singularProblem('La plantilla carece de campos de texto compatibles.');
+        return result.snapshot;
+      },
+      async read() { return controlSnapshot(await request('/control'), target); },
+      patch: values => patch(values, target)
+    };
+  }
+  async function catalogue(templates) {
+    const data = await inspect();
+    return templates.map(template => {
+      try {
+        const { supported } = contract(template, data, template.subId || subId);
+        const fields = template.fields.filter(field => supported.has(field.key)).map(field =>
+          supported.get(field.key) === 'text' && field.format === 'multiline'
+            ? { ...field, format: 'line' } : field);
+        return { ...template, fields, available: fields.length > 0,
+          unavailableFields: template.fields.filter(field => !supported.has(field.key)).map(field => field.key) };
+      } catch {
+        return { ...template, fields: [], available: false };
+      }
+    });
+  }
+  return { ...forTemplate(pilot), forTemplate, catalogue };
 }
 
 function revision(snapshot, payload, actor, subId, requestId, previewKey) {
@@ -140,7 +179,7 @@ function revision(snapshot, payload, actor, subId, requestId, previewKey) {
     .update(JSON.stringify([actor, subId, requestId, snapshot.state, ordered, payload])).digest('hex');
 }
 
-function createPilot({ db, identify, singular, documentId, subId, previewKey, writesEnabled = false }) {
+function createPilot({ db, identify, singular, documentId, subId, previewKey, writesEnabled = false, templates = [pilot] }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS sheets_updates (
       id TEXT PRIMARY KEY, actor TEXT NOT NULL, revision TEXT NOT NULL,
@@ -165,7 +204,18 @@ function createPilot({ db, identify, singular, documentId, subId, previewKey, wr
     next();
   });
   router.use(express.json({ limit: '12kb' }));
-  router.get('/plantillas', (req, res) => res.json({ templates: [pilot] }));
+  function destination(req) {
+    const key = req.body?.overlay;
+    const template = key === undefined ? pilot : templates.find(item => item.overlayKey === key);
+    if (!template) throw problem(400, 'La plantilla no está habilitada en QA.');
+    return { template, target: template === pilot ? singular : singular.forTemplate(template),
+      targetId: template.subId || subId };
+  }
+  router.get('/plantillas', async (req, res) => {
+    if (req.query.verificar !== '1' || !singular.catalogue) return res.json({ templates });
+    try { res.json({ templates: await singular.catalogue(templates) }); }
+    catch (error) { throw reportSingularProblem(error); }
+  });
   router.get('/estado', async (req, res) => {
     try {
       await singular.check();
@@ -176,25 +226,29 @@ function createPilot({ db, identify, singular, documentId, subId, previewKey, wr
   });
   router.get('/historial', (req, res) => res.json({ history: history.all() }));
   router.post('/validar', async (req, res) => {
-    const payload = validate(req.body?.values);
+    const { template, target, targetId } = destination(req);
+    const payload = validate(req.body?.values, template);
     let before;
-    try { before = await singular.check(); } catch (error) {
+    try { before = await target.check(payload); } catch (error) {
+      if (error.status === 400) throw error;
       throw reportSingularProblem(error);
     }
     const requestId = randomUUID();
+    const labels = new Map(template.fields.map(({ key, label }) => [key, label]));
     const changes = Object.entries(payload).filter(([key, value]) => value !== before.payload[key])
-      .map(([key, after]) => ({ label: fields.get(key).label, before: before.payload[key], after }));
-    res.json({ requestId, revision: revision(before, payload, req.actor, subId, requestId, previewKey), changes, status: 'validado' });
+      .map(([key, after]) => ({ label: labels.get(key), before: before.payload[key], after }));
+    res.json({ requestId, revision: revision(before, payload, req.actor, targetId, requestId, previewKey), changes, status: 'validado' });
   });
   router.post('/actualizar', async (req, res) => {
     if (!writesEnabled) throw problem(403, 'La copia de pruebas está en modo de solo lectura.');
     const { requestId, revision: expected, values } = req.body || {};
-    if (Object.keys(req.body || {}).some(key => !['requestId', 'revision', 'values'].includes(key)) ||
+    if (Object.keys(req.body || {}).some(key => !['requestId', 'revision', 'values', 'overlay'].includes(key)) ||
         typeof requestId !== 'string' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/.test(requestId) ||
         typeof expected !== 'string' || !/^[\da-f]{64}$/.test(expected)) {
       throw problem(400, 'Falta una vista previa válida.');
     }
-    const payload = validate(values);
+    const { template, target, targetId } = destination(req);
+    const payload = validate(values, template);
     const previous = find.get(requestId);
     if (previous) {
       if (previous.actor !== req.actor || previous.revision !== expected) throw problem(409, 'Solicitud en conflicto.');
@@ -212,21 +266,21 @@ function createPilot({ db, identify, singular, documentId, subId, previewKey, wr
       res.status(httpStatus).json({ id: requestId, status, message });
     }
     let before;
-    try { before = await singular.check(); } catch {
+    try { before = await target.check(payload); } catch {
       return finish('error', 'No se pudo verificar la copia de Singular.', 502);
     }
-    const current = revision(before, payload, req.actor, subId, requestId, previewKey);
+    const current = revision(before, payload, req.actor, targetId, requestId, previewKey);
     if (!timingSafeEqual(Buffer.from(current, 'hex'), Buffer.from(expected, 'hex'))) {
       return finish('error', 'La captura o el overlay cambió. Genera otra vista previa.', 409);
     }
     const delta = Object.fromEntries(Object.entries(payload).filter(([key, value]) => before.payload[key] !== value));
     if (!Object.keys(delta).length) return finish('validado', 'El overlay ya contiene los valores indicados.', 200);
-    try { await singular.patch(delta); } catch (error) {
+    try { await target.patch(delta); } catch (error) {
       if (error.rejected) return finish('error', 'Singular rechazó la actualización.', 502);
       // Una respuesta perdida puede ocultar un cambio aplicado. Se verifica con una lectura.
     }
     try {
-      const after = await singular.read();
+      const after = await target.read();
       if (after.state === before.state &&
           isDeepStrictEqual(after.payload, { ...before.payload, ...delta })) {
         return finish('enviado', 'Actualización verificada en Singular.', 200);

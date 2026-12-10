@@ -2,6 +2,11 @@
   "version": 1,
   "evidence": "local_builders",
   "remoteVerified": false,
+  "qaTarget": {
+    "appInstanceId": "7209360",
+    "compositionId": "548255",
+    "subCompositionIdFromComposer": "ab2e98f1-9fae-4dd0-b9e3-d0055d388e4a"
+  },
   "liveCandidate": {
     "nameProvidedByToros": "Copy of Toros-Tij app",
     "appInstanceId": "7144425",

@@ -1,7 +1,7 @@
 const express = require('express');
 const Database = require('better-sqlite3');
 const path = require('node:path');
-const { overlays } = require('../OVERLAY_FIELD_MAPPING.json');
+const { templates, qaTarget } = require('./templates.cjs');
 const { createPilot, createSingular } = require('./pilot.cjs');
 const { googleIdentity } = require('./auth.cjs');
 
@@ -19,8 +19,8 @@ if (ready) {
   const testToken = process.env.BSF_SHEETS_TEST_TOKEN.trim();
   const appId = process.env.BSF_SHEETS_TEST_APP_ID.trim();
   const subId = process.env.BSF_SHEETS_TEST_OVERLAY_ID.trim();
-  if (!/^\d+$/.test(appId) || overlays.some(overlay => overlay.referenceSubCompositionId === subId)) {
-    throw new Error('Configura el identificador de una copia de pruebas independiente.');
+  if (appId !== qaTarget.appInstanceId || subId !== qaTarget.subCompositionIdFromComposer) {
+    throw new Error('Configura la instancia y el Overlay 8 autorizados de QA.');
   }
   const database = process.env.BSF_SHEETS_DATABASE.trim();
   const reusedDb = path.resolve(database).toLowerCase() ===
@@ -34,9 +34,10 @@ if (ready) {
     identify: googleIdentity(process.env.BSF_SHEETS_GOOGLE_AUDIENCE.trim(),
       new Set(process.env.BSF_SHEETS_GOOGLE_SUBJECTS.split(',').map(value => value.trim()).filter(Boolean))),
     singular: createSingular({
-      apiBase: 'https://app.singular.live/apiv2/controlapps', token: testToken, subId, appId
+      apiBase: 'https://app.singular.live/apiv2/controlapps', token: testToken, subId, appId,
+      compositionId: qaTarget.compositionId
     }),
-    subId, documentId: process.env.BSF_SHEETS_DOCUMENT_ID.trim(), previewKey: testToken,
+    subId, templates, documentId: process.env.BSF_SHEETS_DOCUMENT_ID.trim(), previewKey: testToken,
     writesEnabled: process.env.BSF_SHEETS_WRITES_ENABLED === 'true'
   }));
 } else {

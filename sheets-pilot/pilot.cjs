@@ -77,7 +77,13 @@ function createSingular({ apiBase, token, appId, subId, fetchFn = fetch }) {
   }
   async function check() {
     const metadata = await request('');
-    if (String(metadata?.id) !== appId) throw singularProblem('El token corresponde a otra instancia o no devolvió su ID.');
+    const reportedAppId = String(metadata?.id);
+    if (reportedAppId !== appId) {
+      const detail = /^\d{1,10}$/.test(reportedAppId)
+        ? 'Singular devolvió la instancia ' + reportedAppId + ', se esperaba ' + appId + '.'
+        : 'Los metadatos de Singular no devolvieron un ID de instancia válido.';
+      throw singularProblem(detail);
+    }
     if (!metadata.compositionId) throw singularProblem('La instancia no devolvió un ID de composición.');
     const [model, control] = await Promise.all([request('/model'), request('/control')]);
     if (!Array.isArray(model)) throw singularProblem('Respuesta de modelo sin lista de composiciones.');

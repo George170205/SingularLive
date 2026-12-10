@@ -44,8 +44,15 @@ function pad(rows, count, width) {
   return Array.from({ length: count }, (_, i) => rows[i] || Array(width).fill(''));
 }
 
-function gameTeams(game) {
-  return [game.teams?.away?.team, game.teams?.home?.team].map(team => getTeamName(team || {}, 'short'));
+function teamLabel(team = {}, league, style = 'short') {
+  if (league === 'LBPRC' || style === 'official') {
+    return team.name || team.teamName || getTeamName(team, 'short');
+  }
+  return getTeamName(team, style);
+}
+
+function gameTeams(game, league, style) {
+  return [game.teams?.away?.team, game.teams?.home?.team].map(team => teamLabel(team, league, style));
 }
 
 function runs(value) {
@@ -54,9 +61,9 @@ function runs(value) {
   return Number.isInteger(result) && result >= 0 && result <= 999 ? result : null;
 }
 
-function gamesForCapture(games, overlay) {
+function gamesForCapture(games, overlay, league) {
   return games.flatMap(game => {
-    const [away, home] = gameTeams(game);
+    const [away, home] = gameTeams(game, league);
     if (!away || !home) return [];
     const state = game.status || {};
     const originalStatus = String(state.detailedState || '');
@@ -74,12 +81,12 @@ function gamesForCapture(games, overlay) {
   });
 }
 
-function standingsForCapture(records, withPoints) {
+function standingsForCapture(records, withPoints, league) {
   const teams = records.flatMap(group => Array.isArray(group.teamRecords) ? group.teamRecords : []);
   const unique = new Map(teams.filter(row => row.team?.id).map(row => [row.team.id, row]));
   const rank = row => Number(row.winningPercentage) || 0;
   return [...unique.values()].sort((left, right) => rank(right) - rank(left)).flatMap(row => {
-    const name = getTeamName(row.team, 'standing');
+    const name = teamLabel(row.team, league, 'standing');
     if (!name) return [];
     const stats = [name, row.wins, row.losses, row.winningPercentage, row.gamesBack || '—'];
     if (withPoints) stats.push(row.points);
@@ -114,13 +121,14 @@ function decisionLines(feed) {
 
 function venueLine(game, feed) {
   const venue = feed.gameData?.venue?.name || game.venue?.name;
-  const info = feed.liveData?.boxscore?.info || [];
+  const rawInfo = feed.liveData?.boxscore?.info;
+  const info = Array.isArray(rawInfo) ? rawInfo : [];
   const attendance = feed.gameData?.gameInfo?.attendance ??
     info.find(item => /^Att$/i.test(item.label))?.value?.replace(/[^\d]/g, '');
   const duration = feed.gameData?.gameInfo?.gameDurationMinutes ??
     info.find(item => /^T$/i.test(item.label))?.value;
   const note = [];
-  if (venue) note.push('ESTADIO- ' + venue.toUpperCase());
+  if (venue) note.push('ESTADIO- ' + venue.toUpperCase().replace(/^ESTADIO\s+/u, ''));
   if (attendance !== undefined && attendance !== '' && Number.isFinite(Number(attendance))) {
     note.push('A- ' + formatIntWithCommas(Number(attendance)));
   }
@@ -164,7 +172,7 @@ function sportsSource({ fetchFn = fetch, now = () => new Date() } = {}) {
     if (overlay === 'overlay_8') {
       if (gamePk === undefined) {
         return { ...meta, games: games.filter(game => Number.isSafeInteger(game.gamePk)).map(game => {
-          const [away, home] = gameTeams(game);
+          const [away, home] = gameTeams(game, league, 'official');
           return { gamePk: game.gamePk, away, home, status: game.status?.detailedState || '',
             score: scoreboard(game, {}), time: formatGameTime(game.gameDate, 'America/Tijuana') };
         }) };
@@ -174,7 +182,8 @@ function sportsSource({ fetchFn = fetch, now = () => new Date() } = {}) {
       const feed = await read('/api/v1.1/game/' + gamePk + '/feed/live');
       if (feed?.gamePk !== gamePk || !feed.gameData || !feed.liveData) throw unavailable();
       const [awayRuns, homeRuns] = scoreboard(game, feed);
-      if (feed.gameData.status?.abstractGameState === 'Preview' || awayRuns === null || homeRuns === null) {
+      if ((feed.gameData.status?.abstractGameState || game.status?.abstractGameState) === 'Preview' ||
+          awayRuns === null || homeRuns === null) {
         return { ...meta, gamePk, loaded: 0, total: 0, blocks: [], reason: 'El partido aún no tiene marcador disponible.' };
       }
       if (!feed.liveData.plays?.allPlays?.length && feed.liveData.boxscore?.teams) {
@@ -182,9 +191,9 @@ function sportsSource({ fetchFn = fetch, now = () => new Date() } = {}) {
         catch { /* Los destacados del boxscore siguen disponibles. */ }
       }
       const formatted = buildOverlay8GameDetailPayload({ feed });
-      const teams = gameTeams(game);
-      const away = formatted['Equipo 1'] || teams[0];
-      const home = formatted['Equipo 2'] || teams[1];
+      const teams = gameTeams(game, league);
+      const away = league === 'LBPRC' ? teams[0] : formatted['Equipo 1'] || teams[0];
+      const home = league === 'LBPRC' ? teams[1] : formatted['Equipo 2'] || teams[1];
       if (!away || !home) throw unavailable();
       const selected = decisionLines(feed);
       const venue = venueLine(game, feed);
@@ -199,8 +208,8 @@ function sportsSource({ fetchFn = fetch, now = () => new Date() } = {}) {
           { row: 10, column: 2, rows: [[venue]] }
         ] };
     }
-    const rows = standing ? standingsForCapture(data.records, overlay === 'overlay_2')
-      : gamesForCapture(games, overlay);
+    const rows = standing ? standingsForCapture(data.records, overlay === 'overlay_2', league)
+      : gamesForCapture(games, overlay, league);
     const limit = limits[overlay];
     const width = { overlay_2: 6, overlay_6: 5, overlay_7: 5, overlay_9: 2 }[overlay];
     const blocks = rows.length ? [

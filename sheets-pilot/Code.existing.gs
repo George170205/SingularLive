@@ -1,4 +1,4 @@
-const BSF = {"pilot":{"sheetName":"Resultados","fields":[{"key":"Equipo 1","cell":"B3"},{"key":"Marcador1","cell":"C3"},{"key":"Description izquierda","cell":"D3"},{"key":"Equipo 2","cell":"B4"},{"key":"Marcador2","cell":"C4"},{"key":"Descipcion derecha","cell":"D4"},{"key":"PG-PD","cell":"B7"},{"key":"jugadores","cell":"C7"},{"key":"estadio","cell":"B10"}]}};
+const BSF = {"pilot":{"overlayKey":"overlay_8","sheetName":"Resultados","fields":[{"key":"Equipo 1","cell":"B3"},{"key":"Marcador1","cell":"C3"},{"key":"Description izquierda","cell":"D3"},{"key":"Equipo 2","cell":"B4"},{"key":"Marcador2","cell":"C4"},{"key":"Descipcion derecha","cell":"D4"},{"key":"PG-PD","cell":"B7"},{"key":"jugadores","cell":"C7"},{"key":"estadio","cell":"B10"}]}};
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('TOROS SINGULAR')

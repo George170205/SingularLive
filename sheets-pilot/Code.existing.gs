@@ -5,6 +5,7 @@ function onOpen() {
     .addItem('Verificar conexión', 'verificarConexion')
     .addItem('Consultar plantillas', 'consultarPlantillas')
     .addItem('Preparar capturas QA', 'prepararCapturasBSF')
+    .addItem('Cargar datos deportivos', 'cargarDatosDeportivosBSF')
     .addItem('Validar datos', 'validarCaptura')
     .addItem('Actualizar Singular', 'actualizarSingular')
     .addItem('Consultar estado', 'consultarEstado')
@@ -115,6 +116,75 @@ function verificarConexion() {
 function consultarPlantillas() {
   accionBSF(ui => ui.alert(requestBSF('plantillas?verificar=1').templates.map(t =>
     t.sheetName + (t.available === false ? ' · pendiente' : ' · ' + t.fields.length + ' campos')).join('\n')));
+}
+
+function cargarDatosDeportivosBSF() {
+  accionBSF(ui => {
+    const sheet = SpreadsheetApp.getActiveSheet();
+    const template = plantillaActivaBSF(sheet);
+    const sizes = { overlay_7: [[3, 4, 5]], overlay_9: [[3, 1, 1], [6, 5, 2]],
+      overlay_2: [[3, 10, 6]], overlay_6: [[3, 8, 5]] };
+    const expected = sizes[template.overlayKey];
+    if (!expected) throw new Error('Abre Juegos para hoy, Resultados de ayer o una pestaña de Standing.');
+    const localToday = Utilities.formatDate(new Date(), 'America/Tijuana', 'yyyy-MM-dd');
+    const previousDay = new Date(localToday + 'T12:00:00Z');
+    previousDay.setUTCDate(previousDay.getUTCDate() - 1);
+    const isStanding = template.overlayKey === 'overlay_2' || template.overlayKey === 'overlay_6';
+    const example = isStanding ? localToday.slice(0, 4)
+      : template.overlayKey === 'overlay_7' ? previousDay.toISOString().slice(0, 10) : localToday;
+    const answer = ui.prompt('Cargar datos deportivos · ' + template.sheetName,
+      'Escribe liga y ' + (isStanding ? 'temporada' : 'fecha AAAA-MM-DD') + '. Ejemplo: LMP ' + example +
+      '\nLigas disponibles: LMP, LMB, LVBP, MLB y LIDOM.' +
+      '\nDeja el cuadro vacío para usar LMP ' + example + '.', ui.ButtonSet.OK_CANCEL);
+    if (answer.getSelectedButton() !== ui.Button.OK) return;
+    const parts = answer.getResponseText().trim().toUpperCase().split(/\s+/);
+    if (parts.length > 2) throw new Error('Escribe una liga y una fecha o temporada.');
+    const [league, period = example] = parts[0] ? parts : ['LMP', example];
+    const result = requestBSF('cargar-datos', { overlay: template.overlayKey, league, period });
+    const origin = result.source + ' · ' + result.league + ' · ' + result.period;
+    if (!result.loaded) {
+      ui.alert('Sin datos para ' + origin + '. La captura se conserva.');
+      return;
+    }
+    if (result.overlay !== template.overlayKey || !Array.isArray(result.blocks) || result.blocks.length !== expected.length) {
+      throw new Error('La API devolvió un formato de captura inesperado.');
+    }
+    const changes = result.blocks.map((block, i) => {
+      const [row, height, width] = expected[i];
+      if (block.row !== row || !Array.isArray(block.rows) || block.rows.length !== height ||
+          block.rows.some(record => !Array.isArray(record) || record.length !== width ||
+            record.some(value => typeof value === 'string' ? value.startsWith('=') : !Number.isInteger(value)))) {
+        throw new Error('La API devolvió valores fuera del rango de captura.');
+      }
+      const range = sheet.getRange(row, 1, height, width);
+      return { range, current: range.getValues(), formulas: range.getFormulas(), proposed: block.rows };
+    });
+    const count = result.loaded + ' de ' + result.total + (isStanding ? ' equipos' : ' juegos');
+    const details = origin + '\n' + count + (result.missingPoints ? '\nLa API no reportó puntos para todas las filas.' : '') +
+      (template.overlayKey === 'overlay_6' ? '\nLos logos del Standing permanecen fijos en Singular.' : '');
+    if (changes.some(change => change.current.some(row => row.some(value => value !== '')) ||
+        change.formulas.some(row => row.some(Boolean)))) {
+      const confirm = ui.alert('Reemplazar captura · ' + template.sheetName,
+        details + '\nSe reemplazarán las filas de esta captura. Puedes revisar los datos antes de enviarlos a Singular.',
+        ui.ButtonSet.YES_NO);
+      if (confirm !== ui.Button.YES) return;
+    }
+    const lock = LockService.getDocumentLock();
+    lock.waitLock(5000);
+    try {
+      if (changes.some(change => JSON.stringify(change.current) !== JSON.stringify(change.range.getValues()) ||
+          JSON.stringify(change.formulas) !== JSON.stringify(change.range.getFormulas()))) {
+        throw new Error('La captura cambió mientras se cargaban los datos. Vuelve a iniciar la carga.');
+      }
+      for (const change of changes) change.range.setValues(change.proposed);
+      estadoBSF('borrador', origin + ' · ' + count + ' cargados para revisión.');
+      SpreadsheetApp.flush();
+    } finally {
+      lock.releaseLock();
+    }
+    ui.alert('Datos cargados · ' + template.sheetName,
+      details + '\nRevisa la captura. Para publicar en QA usa Actualizar Singular.', ui.ButtonSet.OK);
+  });
 }
 
 function prepararCapturasBSF() {

@@ -182,7 +182,8 @@ function revision(snapshot, payload, actor, subId, requestId, previewKey) {
     .update(JSON.stringify([actor, subId, requestId, snapshot.state, ordered, payload])).digest('hex');
 }
 
-function createPilot({ db, identify, singular, documentId, subId, previewKey, writesEnabled = false, templates = [pilot] }) {
+function createPilot({ db, identify, singular, documentId, subId, previewKey, writesEnabled = false, templates = [pilot],
+  loadSports }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS sheets_updates (
       id TEXT PRIMARY KEY, actor TEXT NOT NULL, revision TEXT NOT NULL,
@@ -228,6 +229,7 @@ function createPilot({ db, identify, singular, documentId, subId, previewKey, wr
     }
   });
   router.get('/historial', (req, res) => res.json({ history: history.all() }));
+  if (loadSports) router.post('/cargar-datos', async (req, res) => res.json(await loadSports(req.body)));
   router.post('/validar', async (req, res) => {
     const { template, target, targetId } = destination(req);
     const payload = validate(req.body?.values, template);

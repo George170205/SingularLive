@@ -4,6 +4,7 @@ const path = require('node:path');
 const { templates, qaTarget } = require('./templates.cjs');
 const { createPilot, createSingular } = require('./pilot.cjs');
 const { googleIdentity } = require('./auth.cjs');
+const { sportsSource } = require('./sports.cjs');
 
 const required = [
   'BSF_SHEETS_TEST_TOKEN', 'BSF_SHEETS_TEST_APP_ID', 'BSF_SHEETS_TEST_OVERLAY_ID',
@@ -38,6 +39,7 @@ if (ready) {
       compositionId: qaTarget.compositionId
     }),
     subId, templates, documentId: process.env.BSF_SHEETS_DOCUMENT_ID.trim(), previewKey: testToken,
+    loadSports: sportsSource(),
     writesEnabled: process.env.BSF_SHEETS_WRITES_ENABLED === 'true'
   }));
 } else {

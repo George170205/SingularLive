@@ -122,45 +122,70 @@ function cargarDatosDeportivosBSF() {
   accionBSF(ui => {
     const sheet = SpreadsheetApp.getActiveSheet();
     const template = plantillaActivaBSF(sheet);
-    const sizes = { overlay_7: [[3, 4, 5]], overlay_9: [[3, 1, 1], [6, 5, 2]],
+    const sizes = { overlay_7: [[3, 4, 5]], overlay_8: [[3, 2, 3, 2], [7, 1, 2, 2], [10, 1, 1, 2]],
+      overlay_9: [[3, 1, 1], [6, 5, 2]],
       overlay_2: [[3, 10, 6]], overlay_6: [[3, 8, 5]] };
     const expected = sizes[template.overlayKey];
-    if (!expected) throw new Error('Abre Juegos para hoy, Resultados de ayer o una pestaña de Standing.');
+    if (!expected) throw new Error('Abre Resultados, Juegos para hoy, Resultados de ayer o una pestaña de Standing.');
     const localToday = Utilities.formatDate(new Date(), 'America/Tijuana', 'yyyy-MM-dd');
     const previousDay = new Date(localToday + 'T12:00:00Z');
     previousDay.setUTCDate(previousDay.getUTCDate() - 1);
     const isStanding = template.overlayKey === 'overlay_2' || template.overlayKey === 'overlay_6';
+    const isGame = template.overlayKey === 'overlay_8';
     const example = isStanding ? localToday.slice(0, 4)
-      : template.overlayKey === 'overlay_7' ? previousDay.toISOString().slice(0, 10) : localToday;
+      : template.overlayKey === 'overlay_9' ? localToday : previousDay.toISOString().slice(0, 10);
     const answer = ui.prompt('Cargar datos deportivos · ' + template.sheetName,
       'Escribe liga y ' + (isStanding ? 'temporada' : 'fecha AAAA-MM-DD') + '. Ejemplo: LMP ' + example +
-      '\nLigas disponibles: LMP, LMB, LVBP, MLB y LIDOM.' +
+      '\nLigas disponibles: LMP, LIDOM, LVBP, LBPRC, LMB y MLB.' +
       '\nDeja el cuadro vacío para usar LMP ' + example + '.', ui.ButtonSet.OK_CANCEL);
     if (answer.getSelectedButton() !== ui.Button.OK) return;
     const parts = answer.getResponseText().trim().toUpperCase().split(/\s+/);
     if (parts.length > 2) throw new Error('Escribe una liga y una fecha o temporada.');
     const [league, period = example] = parts[0] ? parts : ['LMP', example];
-    const result = requestBSF('cargar-datos', { overlay: template.overlayKey, league, period });
+    const query = { overlay: template.overlayKey, league, period };
+    let result = requestBSF('cargar-datos', query);
     const origin = result.source + ' · ' + result.league + ' · ' + result.period;
+    if (isGame) {
+      if (!result.games?.length) {
+        ui.alert('Sin partidos para ' + origin + '. La captura se conserva.');
+        return;
+      }
+      const choices = result.games.map((game, i) => {
+        const [away, home] = game.score;
+        const score = away == null || home == null ? '' : ' · ' + away + '–' + home;
+        return (i + 1) + '. ' + game.away + ' vs ' + game.home + score + ' · ' + (game.status || game.time + ' TIJ');
+      });
+      const selected = ui.prompt('Elegir partido · ' + result.league + ' · ' + result.period,
+        choices.join('\n') + '\n\nEscribe el número del partido.', ui.ButtonSet.OK_CANCEL);
+      if (selected.getSelectedButton() !== ui.Button.OK) return;
+      const number = selected.getResponseText().trim();
+      const game = /^\d+$/.test(number) && result.games[Number(number) - 1];
+      if (!game) throw new Error('Escribe uno de los números de la lista.');
+      result = requestBSF('cargar-datos', { ...query, gamePk: game.gamePk });
+    }
     if (!result.loaded) {
-      ui.alert('Sin datos para ' + origin + '. La captura se conserva.');
+      ui.alert((result.reason || 'Sin datos para ' + origin + '.') + ' La captura se conserva.');
       return;
     }
     if (result.overlay !== template.overlayKey || !Array.isArray(result.blocks) || result.blocks.length !== expected.length) {
       throw new Error('La API devolvió un formato de captura inesperado.');
     }
     const changes = result.blocks.map((block, i) => {
-      const [row, height, width] = expected[i];
-      if (block.row !== row || !Array.isArray(block.rows) || block.rows.length !== height ||
+      const [row, height, width, column = 1] = expected[i];
+      if (block.row !== row || (block.column || 1) !== column ||
+          !Array.isArray(block.rows) || block.rows.length !== height ||
           block.rows.some(record => !Array.isArray(record) || record.length !== width ||
             record.some(value => typeof value === 'string' ? value.startsWith('=') : !Number.isInteger(value)))) {
         throw new Error('La API devolvió valores fuera del rango de captura.');
       }
-      const range = sheet.getRange(row, 1, height, width);
+      const range = sheet.getRange(row, column, height, width);
       return { range, current: range.getValues(), formulas: range.getFormulas(), proposed: block.rows };
     });
-    const count = result.loaded + ' de ' + result.total + (isStanding ? ' equipos' : ' juegos');
+    const count = result.game
+      ? result.game.away + ' ' + result.game.score.join('–') + ' ' + result.game.home
+      : result.loaded + ' de ' + result.total + (isStanding ? ' equipos' : ' juegos');
     const details = origin + '\n' + count + (result.missingPoints ? '\nLa API no reportó puntos para todas las filas.' : '') +
+      (result.missing?.length ? '\nSin datos de esta API: ' + result.missing.join(', ') + '.' : '') +
       (template.overlayKey === 'overlay_6' ? '\nLos logos del Standing permanecen fijos en Singular.' : '');
     if (changes.some(change => change.current.some(row => row.some(value => value !== '')) ||
         change.formulas.some(row => row.some(Boolean)))) {

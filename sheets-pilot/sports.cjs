@@ -1,5 +1,6 @@
 const {
-  formatGameTime, formatSpanishDateUpper, getTeamName, isRainOrPostponed
+  buildOverlay8GameDetailPayload, formatDurationMinutes, formatGameTime, formatIntWithCommas,
+  formatSpanishDateUpper, getTeamName, isRainOrPostponed
 } = require('../src/services/bsfBuilders');
 
 const leagues = {
@@ -7,21 +8,28 @@ const leagues = {
   LMB: { sportId: 23, leagueId: '125' },
   LVBP: { sportId: 17, leagueId: '135' },
   MLB: { sportId: 1, leagueId: '103,104' },
-  LIDOM: { sportId: 17, leagueId: '131' }
+  LIDOM: { sportId: 17, leagueId: '131' },
+  LBPRC: { sportId: 17, leagueId: '133' }
 };
 const limits = { overlay_7: 4, overlay_9: 5, overlay_2: 10, overlay_6: 8 };
 const statsOrigin = 'https://statsapi.mlb.com';
 const invalid = message => Object.assign(new Error(message), { status: 400 });
+const unavailable = () => Object.assign(
+  new Error('La API deportiva no respondió correctamente. Se conserva la captura.'), { status: 502 });
 
 function inputs(query) {
   if (!query || Array.isArray(query) || typeof query !== 'object' ||
-      Object.keys(query).some(key => !['league', 'overlay', 'period'].includes(key)) ||
-      !Object.hasOwn(leagues, query.league) || !Object.hasOwn(limits, query.overlay) ||
+      Object.keys(query).some(key => !['league', 'overlay', 'period', 'gamePk'].includes(key)) ||
+      !Object.hasOwn(leagues, query.league) || (!Object.hasOwn(limits, query.overlay) && query.overlay !== 'overlay_8') ||
       typeof query.period !== 'string') {
     throw invalid('Elige una de las ligas admitidas y una captura deportiva.');
   }
   const standing = query.overlay === 'overlay_2' || query.overlay === 'overlay_6';
   const { league, overlay, period } = query;
+  const gamePk = query.gamePk;
+  if (gamePk !== undefined && (overlay !== 'overlay_8' || !Number.isSafeInteger(gamePk) || gamePk <= 0)) {
+    throw invalid('Selecciona un juego de la lista.');
+  }
   if (standing) {
     if (!/^(19|20)\d{2}$/.test(period)) throw invalid('Escribe la temporada con cuatro dígitos.');
   } else {
@@ -29,7 +37,7 @@ function inputs(query) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(period) || !Number.isFinite(date.getTime()) ||
         date.toISOString().slice(0, 10) !== period) throw invalid('Escribe una fecha válida (AAAA-MM-DD).');
   }
-  return { league, overlay, period, standing };
+  return { league, overlay, period, standing, gamePk };
 }
 
 function pad(rows, count, width) {
@@ -79,34 +87,127 @@ function standingsForCapture(records, withPoints) {
   });
 }
 
+function scoreboard(game, feed) {
+  const lines = feed.liveData?.linescore?.teams;
+  const box = feed.liveData?.boxscore?.teams;
+  return ['away', 'home'].map(side => runs(lines?.[side]?.runs ?? game.teams?.[side]?.score ??
+    box?.[side]?.teamStats?.batting?.runs));
+}
+
+function decisionLines(feed) {
+  const choices = feed.liveData?.decisions || {};
+  const teams = feed.liveData?.boxscore?.teams;
+  return [['PG', choices.winner], ['PD', choices.loser], ['SV', choices.save]].flatMap(([label, person]) => {
+    const key = 'ID' + person?.id;
+    const box = teams?.away?.players?.[key] || teams?.home?.players?.[key];
+    const full = String(person?.fullName || box?.person?.fullName || '').trim();
+    if (!person?.id || !full) return [];
+    const [first, ...rest] = full.split(/\s+/);
+    const name = (rest.length ? first[0] + '. ' + rest.join(' ') : first).toUpperCase();
+    const pitching = box?.seasonStats?.pitching;
+    const record = label === 'SV' && pitching?.saves != null ? String(pitching.saves)
+      : label !== 'SV' && pitching?.wins != null && pitching?.losses != null
+        ? pitching.wins + '-' + pitching.losses : '';
+    return [[label, '- ' + name + (record ? ' (' + record + ')' : '')]];
+  });
+}
+
+function venueLine(game, feed) {
+  const venue = feed.gameData?.venue?.name || game.venue?.name;
+  const info = feed.liveData?.boxscore?.info || [];
+  const attendance = feed.gameData?.gameInfo?.attendance ??
+    info.find(item => /^Att$/i.test(item.label))?.value?.replace(/[^\d]/g, '');
+  const duration = feed.gameData?.gameInfo?.gameDurationMinutes ??
+    info.find(item => /^T$/i.test(item.label))?.value;
+  const note = [];
+  if (venue) note.push('ESTADIO- ' + venue.toUpperCase());
+  if (attendance !== undefined && attendance !== '' && Number.isFinite(Number(attendance))) {
+    note.push('A- ' + formatIntWithCommas(Number(attendance)));
+  }
+  if (typeof duration === 'string' && /^\d{1,2}:\d{2}$/.test(duration)) note.push('D- ' + duration);
+  else if (Number(duration) > 0) note.push('D- ' + formatDurationMinutes(duration));
+  return [...note.join('  ')].slice(0, 110).join('');
+}
+
+function highlights(value) {
+  const lines = value.split('\n');
+  const selected = [];
+  for (let i = 0; i + 1 < lines.length; i += 2) {
+    const pair = [lines[i].trim(), lines[i + 1]];
+    if (pair[0] && [...selected.concat(pair).join('\n')].length <= 240) selected.push(...pair);
+  }
+  return selected.join('\n');
+}
+
 function sportsSource({ fetchFn = fetch, now = () => new Date() } = {}) {
-  return async query => {
-    const { league, overlay, period, standing } = inputs(query);
-    const { sportId, leagueId } = leagues[league];
-    const params = new URLSearchParams(standing
-      ? { leagueId, season: period, standingsTypes: 'regularSeason', hydrate: 'team' }
-      : { sportId: String(sportId), leagueId, date: period, hydrate: 'team,linescore' });
-    const url = new URL('/api/v1/' + (standing ? 'standings' : 'schedule'), statsOrigin);
-    url.search = params.toString();
-    let data;
+  async function read(apiPath, params) {
+    const url = new URL(apiPath, statsOrigin);
+    if (params) url.search = params.toString();
     try {
       const response = await fetchFn(url, { signal: AbortSignal.timeout(12000), redirect: 'error' });
       if (!response.ok) throw new Error('HTTP ' + response.status);
-      data = await response.json();
-      if (!Array.isArray(data?.[standing ? 'records' : 'dates'])) throw new Error('Respuesta sin datos');
+      return await response.json();
     } catch {
-      throw Object.assign(new Error('La API deportiva no respondió correctamente. Se conserva la captura.'), { status: 502 });
+      throw unavailable();
+    }
+  }
+  return async query => {
+    const { league, overlay, period, standing, gamePk } = inputs(query);
+    const { sportId, leagueId } = leagues[league];
+    const params = new URLSearchParams(standing
+      ? { leagueId, season: period, standingsTypes: 'regularSeason', hydrate: 'team' }
+      : { sportId: String(sportId), leagueId, date: period, hydrate: 'team,linescore,venue' });
+    const data = await read('/api/v1/' + (standing ? 'standings' : 'schedule'), params);
+    if (!Array.isArray(data?.[standing ? 'records' : 'dates'])) throw unavailable();
+    const games = standing ? [] : data.dates.flatMap(day => Array.isArray(day.games) ? day.games : []);
+    const meta = { overlay, league, period, source: 'MLB Stats API', fetchedAt: now().toISOString() };
+    if (overlay === 'overlay_8') {
+      if (gamePk === undefined) {
+        return { ...meta, games: games.filter(game => Number.isSafeInteger(game.gamePk)).map(game => {
+          const [away, home] = gameTeams(game);
+          return { gamePk: game.gamePk, away, home, status: game.status?.detailedState || '',
+            score: scoreboard(game, {}), time: formatGameTime(game.gameDate, 'America/Tijuana') };
+        }) };
+      }
+      const game = games.find(item => item.gamePk === gamePk);
+      if (!game) throw invalid('El juego ya no figura en la fecha y liga seleccionadas. Vuelve a buscarlo.');
+      const feed = await read('/api/v1.1/game/' + gamePk + '/feed/live');
+      if (feed?.gamePk !== gamePk || !feed.gameData || !feed.liveData) throw unavailable();
+      const [awayRuns, homeRuns] = scoreboard(game, feed);
+      if (feed.gameData.status?.abstractGameState === 'Preview' || awayRuns === null || homeRuns === null) {
+        return { ...meta, gamePk, loaded: 0, total: 0, blocks: [], reason: 'El partido aún no tiene marcador disponible.' };
+      }
+      if (!feed.liveData.plays?.allPlays?.length && feed.liveData.boxscore?.teams) {
+        try { feed.playByPlay = await read('/api/v1/game/' + gamePk + '/playByPlay'); }
+        catch { /* Los destacados del boxscore siguen disponibles. */ }
+      }
+      const formatted = buildOverlay8GameDetailPayload({ feed });
+      const teams = gameTeams(game);
+      const away = formatted['Equipo 1'] || teams[0];
+      const home = formatted['Equipo 2'] || teams[1];
+      if (!away || !home) throw unavailable();
+      const selected = decisionLines(feed);
+      const venue = venueLine(game, feed);
+      const awayHighlights = highlights(formatted['Description izquierda']);
+      const homeHighlights = highlights(formatted['Descipcion derecha']);
+      return { ...meta, gamePk, game: { away, home, score: [awayRuns, homeRuns] }, total: 1, loaded: 1,
+        missing: [!venue && 'estadio', !selected.length && 'decisiones', !awayHighlights && 'destacados del visitante',
+          !homeHighlights && 'destacados del local'].filter(Boolean),
+        blocks: [
+          { row: 3, column: 2, rows: [[away, awayRuns, awayHighlights], [home, homeRuns, homeHighlights]] },
+          { row: 7, column: 2, rows: [[selected.map(item => item[0]).join('\n'), selected.map(item => item[1]).join('\n')]] },
+          { row: 10, column: 2, rows: [[venue]] }
+        ] };
     }
     const rows = standing ? standingsForCapture(data.records, overlay === 'overlay_2')
-      : gamesForCapture(data.dates.flatMap(day => Array.isArray(day.games) ? day.games : []), overlay);
+      : gamesForCapture(games, overlay);
     const limit = limits[overlay];
     const width = { overlay_2: 6, overlay_6: 5, overlay_7: 5, overlay_9: 2 }[overlay];
     const blocks = rows.length ? [
       ...(overlay === 'overlay_9' ? [{ row: 3, rows: [[formatSpanishDateUpper(period)]] }] : []),
       { row: overlay === 'overlay_9' ? 6 : 3, rows: pad(rows, limit, width) }
     ] : [];
-    return { overlay, league, period, total: rows.length, loaded: Math.min(rows.length, limit), blocks,
-      source: 'MLB Stats API', fetchedAt: now().toISOString(),
+    return { ...meta, total: rows.length, loaded: Math.min(rows.length, limit), blocks,
       missingPoints: overlay === 'overlay_2' && rows.slice(0, limit).some(row => row[5] === '') };
   };
 }

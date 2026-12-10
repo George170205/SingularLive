@@ -2,6 +2,7 @@ const {
   buildOverlay8GameDetailPayload, formatDurationMinutes, formatGameTime, formatIntWithCommas,
   formatSpanishDateUpper, getTeamName, isRainOrPostponed
 } = require('../src/services/bsfBuilders');
+const { imports, loadExpansion } = require('./sports-expansion.cjs');
 
 const leagues = {
   LMP: { sportId: 17, leagueId: '132' },
@@ -160,6 +161,12 @@ function sportsSource({ fetchFn = fetch, now = () => new Date() } = {}) {
     }
   }
   return async query => {
+    if (query && typeof query === 'object' && !Array.isArray(query) && Object.hasOwn(imports, query.overlay) &&
+        Object.hasOwn(leagues, query.league) && typeof query.period === 'string') {
+      const { overlay, league, period } = query;
+      const meta = { overlay, league, period, source: 'MLB Stats API', fetchedAt: now().toISOString() };
+      return loadExpansion(query, meta, { leagues, read, teamLabel, invalid, unavailable });
+    }
     const { league, overlay, period, standing, gamePk } = inputs(query);
     const { sportId, leagueId } = leagues[league];
     const params = new URLSearchParams(standing

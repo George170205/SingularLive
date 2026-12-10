@@ -124,10 +124,17 @@ function prepararCapturasBSF() {
     const book = SpreadsheetApp.getActive();
     const created = [];
     for (const template of templates) {
-      if (book.getSheetByName(template.sheetName)) continue;
-      const sheet = book.insertSheet(template.sheetName);
-      sheet.addDeveloperMetadata('BSF_QA_OVERLAY', template.overlayKey);
-      sheet.setFrozenRows(2).setHiddenGridlines(true);
+      let sheet = book.getSheetByName(template.sheetName);
+      if (sheet) {
+        const metadata = sheet.getDeveloperMetadata();
+        if (!metadata.some(item => item.getKey() === 'BSF_QA_OVERLAY' && item.getValue() === template.overlayKey) ||
+            metadata.some(item => item.getKey() === 'BSF_QA_READY')) continue;
+      } else {
+        sheet = book.insertSheet(template.sheetName);
+        sheet.addDeveloperMetadata('BSF_QA_OVERLAY', template.overlayKey);
+      }
+      sheet.setFrozenRows(2);
+      sheet.setHiddenGridlines(true);
       const width = Math.max(...template.sections.map(s => s.headers.length));
       sheet.setColumnWidths(1, width, 161);
       const height = 2 + template.sections.reduce((sum, s) => sum + s.rowCount + 2, 0);
@@ -151,6 +158,7 @@ function prepararCapturasBSF() {
         .setValue('Edita las celdas azules. Un campo vacío conserva su valor en QA. Ctrl + Enter inserta un salto en campos multilínea.')
         .setFontColor('#435a6b');
       sheet.setRowHeight(height, 42);
+      sheet.addDeveloperMetadata('BSF_QA_READY', '1');
       created.push(template.sheetName);
     }
     ui.alert('Capturas QA listas · ' + created.length + ' nuevas de ' + templates.length + ' verificadas.');

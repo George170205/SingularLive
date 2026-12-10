@@ -79,9 +79,13 @@ function plantillaActivaBSF(sheet) {
   return template;
 }
 
+function textoResumenBSF(value) {
+  return String(value).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&');
+}
+
 function resumenBSF(preview) {
   return preview.changes.length ? preview.changes.map(change =>
-    change.label + '\nAntes: ' + change.before + '\nDespués: ' + change.after).join('\n\n') : 'Sin cambios.';
+    change.label + '\nAntes: ' + textoResumenBSF(change.before) + '\nDespués: ' + textoResumenBSF(change.after)).join('\n\n') : 'Sin cambios.';
 }
 
 function estadoBSF(status, message) {
@@ -134,76 +138,79 @@ function cargarDatosDeportivosBSF() {
       ui.alert('Esta captura es manual. Escribe los textos directamente en la pestaña.');
       return;
     }
-    const localToday = Utilities.formatDate(new Date(), 'America/Tijuana', 'yyyy-MM-dd');
-    const previousDay = new Date(localToday + 'T12:00:00Z');
-    previousDay.setUTCDate(previousDay.getUTCDate() - 1);
-    const isGame = overlay === 'overlay_8';
+    const panelColumn = [0, 6, 9, 5, 5, 5, 8, 8, 7, 5, 5, 5, 5, 6, 7, 6, 7][Number(overlay.slice(8))];
+    const panel = sheet.getRange(3, panelColumn, 5, 1);
+    const readFilters = () => panel.getValues().flat().map(value => value instanceof Date
+      ? Utilities.formatDate(value, SpreadsheetApp.getActive().getSpreadsheetTimeZone(), 'yyyy-MM-dd')
+      : String(value).trim());
+    const filters = readFilters();
+    const [league, period, option, player, selection] = filters;
     const isPlayer = overlay === 'overlay_1';
+    const isGame = overlay === 'overlay_8';
     const isDaily = ['overlay_7', 'overlay_8', 'overlay_9'].includes(overlay);
-    const season = localToday.slice(0, 4);
-    const examples = {
-      overlay_1: ['LMP ' + season + ' B River Town', 'Liga, temporada, B (bateo) o P (pitcheo), y nombre del jugador.'],
-      overlay_3: ['LMP LIDOM ' + season, 'Liga izquierda, liga derecha y temporada. Se cargan líderes de hits.'],
-      overlay_4: ['LMP ' + season + ' B', 'Liga, temporada y modalidad: B por OPS o P por ponches.'],
-      overlay_5: ['LMB ' + season, 'Liga LMB y temporada. Se toman los lugares 7 y 8 de cada zona.'],
-      overlay_10: ['MLB ' + season + ' ALMOY', 'MLB, temporada y código de premio. Se cargan premiados oficiales.'],
-      overlay_11: ['LMP ' + season + ' HR', 'Liga, temporada y métrica: H, HR, CP, K o SV.'],
-      overlay_12: ['LMP ' + season + ' HR', 'Liga, temporada y métrica: H, HR, CP, K o SV.'],
-      overlay_14: ['MLB ' + season + ' NLGG', 'MLB, temporada y código de premio.']
-    };
-    const date = overlay === 'overlay_9' ? localToday : previousDay.toISOString().slice(0, 10);
-    const [example, guidance] = examples[overlay] || (isDaily
-      ? ['LMP ' + date, 'Liga y fecha AAAA-MM-DD.'] : ['LMP ' + season, 'Liga y temporada.']);
-    const answer = ui.prompt('Cargar datos deportivos · ' + template.sheetName,
-      guidance + ' Ejemplo: ' + example +
-      '\nLigas disponibles: LMP, LIDOM, LVBP, LBPRC, LMB y MLB.' +
-      (isPlayer ? '' : '\nDeja el cuadro vacío para usar el ejemplo.'), ui.ButtonSet.OK_CANCEL);
-    if (answer.getSelectedButton() !== ui.Button.OK) return;
-    const input = answer.getResponseText().trim();
-    if (isPlayer && !input) throw new Error('Escribe el nombre de un jugador.');
-    const [first, second, third, ...rest] = (input || example).split(/\s+/);
-    const query = { overlay, league: first.toUpperCase(), period: second || (isDaily ? date : season) };
-    const group = third?.toUpperCase() === 'B' ? 'hitting' : third?.toUpperCase() === 'P' ? 'pitching' : '';
-    if (isPlayer) Object.assign(query, { group, player: rest.join(' ') });
-    else if (rest.length) throw new Error('Revisa los datos indicados en el cuadro de carga.');
-    else if (overlay === 'overlay_3') Object.assign(query, { otherLeague: second?.toUpperCase(), period: third || season });
-    else if (overlay === 'overlay_4') query.group = group;
-    else if (overlay === 'overlay_10' || overlay === 'overlay_14') query.award = third?.toUpperCase();
-    else if (overlay === 'overlay_11' || overlay === 'overlay_12') query.category = third?.toUpperCase();
-    else if (third) throw new Error('Introduce sólo liga y fecha o temporada.');
-    let result = requestBSF('cargar-datos', query);
-    const origin = result.source + ' · ' + result.league + ' · ' + result.period;
-    if (isGame) {
-      if (!result.games?.length) {
-        ui.alert('Sin partidos para ' + origin + '. La captura se conserva.');
-        return;
-      }
-      const choices = result.games.map((game, i) => {
-        const [away, home] = game.score;
-        const score = away == null || home == null ? '' : ' · ' + away + '–' + home;
-        return (i + 1) + '. ' + game.away + ' vs ' + game.home + score + ' · ' + (game.status || game.time + ' TIJ');
-      });
-      const selected = ui.prompt('Elegir partido · ' + result.league + ' · ' + result.period,
-        choices.join('\n') + '\n\nEscribe el número del partido.', ui.ButtonSet.OK_CANCEL);
-      if (selected.getSelectedButton() !== ui.Button.OK) return;
-      const number = selected.getResponseText().trim();
-      const game = /^\d+$/.test(number) && result.games[Number(number) - 1];
-      if (!game) throw new Error('Escribe uno de los números de la lista.');
-      result = requestBSF('cargar-datos', { ...query, gamePk: game.gamePk });
+    const today = Utilities.formatDate(new Date(), 'America/Tijuana', 'yyyy-MM-dd');
+    const yesterday = new Date(today + 'T12:00:00Z');
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    const defaultDate = overlay === 'overlay_9' ? today : yesterday.toISOString().slice(0, 10);
+    const query = { overlay, league, period: period || (isDaily ? defaultDate : today.slice(0, 4)) };
+    if (!league) throw new Error('Selecciona la liga en el panel de la derecha.');
+    if (isPlayer || overlay === 'overlay_4') {
+      query.group = { Bateo: 'hitting', Pitcheo: 'pitching' }[option];
+      if (!query.group) throw new Error('Elige Bateo o Pitcheo.');
     }
     if (isPlayer) {
-      if (!result.players?.length) {
-        ui.alert('No se encontraron jugadores. La captura se conserva.');
+      if (!player) throw new Error('Escribe el nombre del jugador en F6 y vuelve a cargar.');
+      query.player = player;
+    }
+    if (overlay === 'overlay_3') query.otherLeague = option;
+    if (['overlay_10', 'overlay_14'].includes(overlay)) query.award = option.split(' ')[0];
+    if (['overlay_11', 'overlay_12'].includes(overlay)) query.category = option.split(' ')[0];
+    const checkFilters = () => {
+      if (JSON.stringify(filters) !== JSON.stringify(readFilters())) {
+        throw new Error('Los filtros cambiaron. Vuelve a cargar la consulta.');
+      }
+    };
+    let result = requestBSF('cargar-datos', query);
+    const origin = result.source + ' · ' + result.league + ' · ' + result.period;
+    let playerTitle;
+    if (isGame || isPlayer) {
+      const matches = (isPlayer ? result.players : result.games) || [];
+      const picker = panel.getCell(5, 1);
+      checkFilters();
+      if (!matches.length) {
+        picker.clearContent().clearDataValidations();
+        ui.alert((isPlayer ? 'Sin jugadores' : 'Sin partidos') + ' para ' + origin + '. La captura se conserva.');
         return;
       }
-      const choices = result.players.map((p, i) => (i + 1) + '. ' + p.name + (p.position ? ' · ' + p.position : ''));
-      const selected = ui.prompt('Elegir jugador', choices.join('\n') + '\n\nEscribe el número del jugador.',
-        ui.ButtonSet.OK_CANCEL);
-      if (selected.getSelectedButton() !== ui.Button.OK) return;
-      const number = selected.getResponseText().trim();
-      const person = /^\d+$/.test(number) && result.players[Number(number) - 1];
-      if (!person) throw new Error('Escribe uno de los números de la lista.');
-      result = requestBSF('cargar-datos', { ...query, personId: person.id });
+      const labels = matches.map(item => {
+        if (isPlayer) return item.name + (item.position ? ' · ' + item.position : '') + ' · ' + item.id;
+        const score = item.score.every(v => v != null) ? ' ' + item.score.join('–') : '';
+        return item.away + ' vs ' + item.home + score + ' · ' + (item.time || item.status || '') + ' · ' + item.gamePk;
+      });
+      const index = matches.length === 1 ? 0 : labels.indexOf(selection);
+      if (index < 0) {
+        picker.clearContent().setDataValidation(SpreadsheetApp.newDataValidation()
+          .requireValueInList(labels, true).setAllowInvalid(false).build());
+        sheet.setActiveRange(picker);
+        ui.alert('Elige ' + (isPlayer ? 'un jugador' : 'un partido') + ' en ' + picker.getA1Notation() +
+          ' y vuelve a pulsar Cargar datos deportivos.');
+        return;
+      }
+      const selected = matches[index];
+      if (isPlayer) {
+        query.personId = selected.id;
+        const leagues = { LMP: 'LIGA MEXICANA DEL PACÍFICO', LMB: 'LIGA MEXICANA DE BEISBOL',
+          LIDOM: 'LIGA DOMINICANA', LVBP: 'LIGA VENEZOLANA DE BEISBOL PROFESIONAL',
+          LBPRC: 'LIGA DE BÉISBOL PROFESIONAL ROBERTO CLEMENTE', MLB: 'MAJOR LEAGUE BASEBALL' };
+        playerTitle = selected.name + ' | ' + leagues[league];
+      } else {
+        query.gamePk = selected.gamePk;
+      }
+      result = requestBSF('cargar-datos', query);
+      checkFilters();
+      picker.clearDataValidations().setValue(labels[index]).setDataValidation(SpreadsheetApp.newDataValidation()
+        .requireValueInList(labels, true).setAllowInvalid(false).build());
+      filters[4] = labels[index];
     }
     if (!result.loaded) {
       ui.alert((result.reason || 'Sin datos para ' + origin + '.') + ' La captura se conserva.');
@@ -223,6 +230,11 @@ function cargarDatosDeportivosBSF() {
       const range = sheet.getRange(row, column, height, width);
       return { range, current: range.getValues(), formulas: range.getFormulas(), proposed: block.rows };
     });
+    if (isPlayer) {
+      if (!template.fields.some(field => field.key === 'Titulo')) throw new Error('Falta el título en el catálogo QA.');
+      const range = sheet.getRange('C3');
+      changes.push({ range, current: range.getValues(), formulas: range.getFormulas(), proposed: [[playerTitle]] });
+    }
     const count = result.game
       ? result.game.away + ' ' + result.game.score.join('–') + ' ' + result.game.home
       : result.loaded + ' de ' + result.total + ' filas';
@@ -240,6 +252,7 @@ function cargarDatosDeportivosBSF() {
     const lock = LockService.getDocumentLock();
     lock.waitLock(5000);
     try {
+      checkFilters();
       if (changes.some(change => JSON.stringify(change.current) !== JSON.stringify(change.range.getValues()) ||
           JSON.stringify(change.formulas) !== JSON.stringify(change.range.getFormulas()))) {
         throw new Error('La captura cambió mientras se cargaban los datos. Vuelve a iniciar la carga.');

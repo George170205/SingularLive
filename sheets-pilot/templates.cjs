@@ -14,7 +14,8 @@ const twoColumns = table(10, [['Nombres', 'Nombre'], ['Valores', 'Valor']]);
 
 const layouts = {
   overlay_1: [
-    records(['Equipo', 'Nota inferior'], [fields(['Equipo', 'Equipo'], ['Line Inferior', 'Nota inferior'])]),
+    records(['Equipo', 'Nota inferior', 'Jugador | Liga'], [fields(['Equipo', 'Equipo'], ['Line Inferior', 'Nota inferior'],
+      ['Titulo', 'Jugador y liga'])]),
     table(10, [['Information_Right_Multiline', 'Estadística'], ['Valores_Multilinea', 'Valor']])
   ],
   overlay_2: [table(10, [['Information_Right_Multiline', 'Equipo'], ...stats, ['PTS', 'Puntos']])],
@@ -55,7 +56,8 @@ const layouts = {
 
 function makeTemplate(entry) {
   const layout = layouts[entry.key];
-  const knownFields = new Map(entry.fields.filter(node => node.kind === 'text').map(node => [node.key, node]));
+  const knownFields = new Map(entry.fields.filter(node => node.kind === 'text' ||
+    (entry.key === 'overlay_1' && node.key === 'Titulo' && node.kind === 'styledText')).map(node => [node.key, node]));
   const mapped = new Map();
   let row = 3;
   for (const section of layout) {

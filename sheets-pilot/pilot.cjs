@@ -3,6 +3,8 @@ const { isDeepStrictEqual } = require('node:util');
 const express = require('express');
 const { pilot } = require('../OVERLAY_FIELD_MAPPING.json');
 
+const { buildTitleHtml } = require('../src/services/bsfBuilders');
+
 const own = (object, key) => Object.hasOwn(object, key);
 
 function problem(status, message) {
@@ -41,7 +43,15 @@ function validate(values, template = pilot) {
         (format === 'score' && !/^(0|[1-9][0-9]{0,2})$/.test(value))) {
       throw problem(400, 'Valor inválido en ' + label + '. Máximo: ' + maxLength + ' caracteres.');
     }
-    payload[key] = value;
+    if (template.overlayKey === 'overlay_1' && key === 'Titulo') {
+      const parts = value.split('|').map(part => part.trim().replace(/&/g, '&amp;'));
+      if (parts.length !== 2 || parts.some(part => !part)) throw problem(400, 'Usa Jugador | Liga en C3.');
+      payload[key] = buildTitleHtml(parts[0], parts[1]);
+    } else if (template.overlayKey === 'overlay_1' && key === 'Line Inferior') {
+      payload[key] = '<html><span style="font-size:40%">' + value.replace(/&/g, '&amp;') + '</span></html>';
+    } else {
+      payload[key] = value;
+    }
   }
   return payload;
 }

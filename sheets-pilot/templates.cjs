@@ -75,7 +75,7 @@ function makeTemplate(entry) {
   }
   if (entry.key === 'overlay_1' && entry.fields.some(f => f.key === 'Img_Roel_Ramirez' && f.kind === 'image')) {
     mapped.set('Img_Roel_Ramirez', { key: 'Img_Roel_Ramirez', label: 'Foto del jugador',
-      format: 'portrait', maxLength: 180, cells: ['F9'] });
+      format: 'portrait', maxLength: 512, cells: ['F9'] });
   }
   return { overlayKey: entry.key, sheetName: entry.name, subId: entry.referenceSubCompositionId,
     sections: layout.map(({ headers, rows }) => ({ headers, rowCount: rows.length })), fields: [...mapped.values()] };

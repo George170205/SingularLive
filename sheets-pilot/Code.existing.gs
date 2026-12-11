@@ -62,6 +62,10 @@ function capturaBSF(sheet, template) {
       const row = Number(cell.slice(1)) - 1;
       const column = cell.charCodeAt(0) - 65;
       if (formulas[row][column]) throw new Error('Usa un valor literal en ' + cell + '.');
+      if (field.format === 'portrait' && !String(values[row][column]).trim()) {
+        if (formulas[7][5]) throw new Error('F8 debe contener el enlace de la foto automática.');
+        return values[7][5];
+      }
       const value = values[row][column];
       if (typeof value !== 'string' && typeof value !== 'number') throw new Error('Revisa el dato en ' + cell + '.');
       if (cells.length > 1 && /[\r\n]/.test(String(value))) throw new Error('Captura una sola línea por fila en ' + cell + '.');
@@ -236,7 +240,7 @@ function cargarDatosDeportivosBSF() {
       if (!result.photo?.url || !result.photo.url.startsWith('https://img.mlbstatic.com/mlb-photos/')) {
         throw new Error('Falta el retrato de la ficha. Reintenta la carga.');
       }
-      const photo = sheet.getRange('F9');
+      const photo = sheet.getRange('F8');
       changes.push({ range: photo, current: photo.getValues(), formulas: photo.getFormulas(), proposed: [[result.photo.url]] });
       const range = sheet.getRange('C3');
       changes.push({ range, current: range.getValues(), formulas: range.getFormulas(), proposed: [[playerTitle]] });
@@ -246,6 +250,8 @@ function cargarDatosDeportivosBSF() {
       : result.loaded + ' de ' + result.total + ' filas';
     const details = origin + '\n' + count + (result.summary ? '\n' + result.summary : '') +
       (isPlayer ? '\n' + result.photo.label : '') +
+      (isPlayer && sheet.getRange('F9').getDisplayValue().trim()
+        ? '\nSe usará la foto de F9. Vacía F9 para usar la foto automática del jugador.' : '') +
       (result.missingPoints ? '\nLa API no reportó puntos para todas las filas.' : '') +
       (result.missing?.length ? '\nSin datos de esta API: ' + result.missing.join(', ') + '.' : '') +
       (template.overlayKey === 'overlay_6' ? '\nLos logos del Standing permanecen fijos en Singular.' : '');

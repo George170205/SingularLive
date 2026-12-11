@@ -1,5 +1,32 @@
 const { translatePositionEs } = require('../src/services/bsfBuilders');
 
+const photoBase = 'https://img.mlbstatic.com/mlb-photos/image/upload/w_426,q_auto:best/v1/people/';
+function portraitUrl(id, source) {
+  if (!Number.isSafeInteger(id) || id <= 0 || !['67', 'milb'].includes(source)) throw new Error('Retrato inválido.');
+  return photoBase + id + '/headshot/' + source + '/current.png';
+}
+
+function validPortrait(url) {
+  if (url === photoBase + 'generic/headshot/67/current.png') return true;
+  const match = url.match(/\/(\d+)\/headshot\/(67|milb)\/current\.png$/);
+  return Boolean(match && Number.isSafeInteger(Number(match[1])) && Number(match[1]) > 0 &&
+    url === portraitUrl(Number(match[1]), match[2]));
+}
+
+async function findPortrait(id, fetchFn, unavailable) {
+  for (const source of ['67', 'milb']) {
+    const url = portraitUrl(id, source);
+    let response;
+    try {
+      response = await fetchFn(url, { method: 'HEAD', redirect: 'error', signal: AbortSignal.timeout(5000) });
+    } catch { throw unavailable(); }
+    if (response.status === 404) continue;
+    if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) throw unavailable();
+    return { url, label: source === '67' ? 'Foto de MLB' : 'Foto de MiLB' };
+  }
+  return { url: photoBase + 'generic/headshot/67/current.png', label: 'Sin retrato disponible. Se usará la silueta de MLB.' };
+}
+
 const imports = {
   overlay_1: 'player', overlay_3: 'comparison', overlay_4: 'standouts', overlay_5: 'playoffs',
   overlay_10: 'awards', overlay_11: 'leaders', overlay_12: 'leaders', overlay_13: 'veterans',
@@ -56,7 +83,7 @@ function ageInSeason(birthDate, season, fetchedAt) {
   return age >= 15 && age <= 85 ? age : null;
 }
 
-async function loadExpansion(query, meta, { leagues, read, teamLabel, invalid, unavailable }) {
+async function loadExpansion(query, meta, { leagues, read, teamLabel, invalid, unavailable, fetchFn }) {
   validateExtra(query, leagues, invalid);
   const { overlay, league, period, otherLeague, category, group, player, personId, award } = query;
   const cfg = leagues[league];
@@ -96,7 +123,8 @@ async function loadExpansion(query, meta, { leagues, read, teamLabel, invalid, u
       const rows = (group === 'hitting' ? hitting : pitching).filter(([, key]) => split.stat[key] != null)
         .map(([label, key]) => [label, split.stat[key]]);
       return outcome(rows.length, rows.length, [block(3, 1, 1, [[team]]), block(6, 10, 2, rows)],
-        { summary: nameOf(person) + ' · ' + rows.length + ' estadísticas' });
+        { summary: nameOf(person) + ' · ' + rows.length + ' estadísticas',
+          photo: rows.length ? await findPortrait(personId, fetchFn, unavailable) : null });
     }
     case 'comparison': {
       const [left, right] = await Promise.all([stats(league, 'hitting', 'hits'), stats(otherLeague, 'hitting', 'hits')]);
@@ -196,4 +224,4 @@ async function loadExpansion(query, meta, { leagues, read, teamLabel, invalid, u
   }
 }
 
-module.exports = { imports, loadExpansion };
+module.exports = { validPortrait, imports, loadExpansion };

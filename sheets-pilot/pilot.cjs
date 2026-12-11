@@ -5,6 +5,8 @@ const { pilot } = require('../OVERLAY_FIELD_MAPPING.json');
 
 const { buildTitleHtml } = require('../src/services/bsfBuilders');
 
+const { validPortrait } = require('./sports-expansion.cjs');
+
 const own = (object, key) => Object.hasOwn(object, key);
 
 function problem(status, message) {
@@ -30,6 +32,11 @@ function validate(values, template = pilot) {
   const payload = {};
   for (const [key, { label, required, format, maxLength, cells }] of fields) {
     const raw = own(values, key) ? values[key] : '';
+    if (template.overlayKey === 'overlay_1' && key === 'Line Inferior' && own(values, key) &&
+        typeof raw === 'string' && !raw.trim()) {
+      payload[key] = '';
+      continue;
+    }
     if (raw === '' && !required) continue;
     const validType = typeof raw === 'string' || (format === 'score' && typeof raw === 'number');
     if (!validType) throw problem(400, 'Tipo inválido en ' + label + '.');
@@ -43,6 +50,7 @@ function validate(values, template = pilot) {
         (format === 'score' && !/^(0|[1-9][0-9]{0,2})$/.test(value))) {
       throw problem(400, 'Valor inválido en ' + label + '. Máximo: ' + maxLength + ' caracteres.');
     }
+    if (format === 'portrait' && !validPortrait(value)) throw problem(400, 'Vuelve a cargar la foto oficial del jugador.');
     if (template.overlayKey === 'overlay_1' && key === 'Titulo') {
       const parts = value.split('|').map(part => part.trim().replace(/&/g, '&amp;'));
       if (parts.length !== 2 || parts.some(part => !part)) throw problem(400, 'Usa Jugador | Liga en C3.');
@@ -127,7 +135,7 @@ function createSingular({ apiBase, token, appId, subId, compositionId, fetchFn =
       const node = Array.isArray(overlay.model) && overlay.model.find(candidate => candidate?.id === key);
       const type = String(node?.type ?? '').toLowerCase().replace(/[\s_-]/g, '');
       if (!node) mismatches.set(key, key + ' (ausente del modelo)');
-      else if (type !== 'textarea' && !(type === 'text' &&
+      else if (format === 'portrait' ? type !== 'image' : type !== 'textarea' && !(type === 'text' &&
         (template !== pilot ? !(cells?.length > 1) : format !== 'multiline'))) {
         mismatches.set(key, key + ' (tipo ' + (type === 'text' ? 'text' : 'incompatible') + ')');
       } else if (typeof snapshot.payload[key] !== 'string') {
@@ -251,7 +259,13 @@ function createPilot({ db, identify, singular, documentId, subId, previewKey, wr
     const requestId = randomUUID();
     const labels = new Map(template.fields.map(({ key, label }) => [key, label]));
     const changes = Object.entries(payload).filter(([key, value]) => value !== before.payload[key])
-      .map(([key, after]) => ({ label: labels.get(key), before: before.payload[key], after }));
+      .map(([key, after]) => {
+        if (template.overlayKey === 'overlay_1' && key === 'Img_Roel_Ramirez') {
+          const photo = after.includes('/generic/') ? 'Silueta de MLB' : 'Retrato oficial · ' + after.split('/people/')[1].split('/')[0];
+          return { label: labels.get(key), before: 'Imagen actual', after: photo };
+        }
+        return { label: labels.get(key), before: before.payload[key], after };
+      });
     res.json({ requestId, revision: revision(before, payload, req.actor, targetId, requestId, previewKey), changes, status: 'validado' });
   });
   router.post('/actualizar', async (req, res) => {

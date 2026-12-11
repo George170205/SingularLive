@@ -165,7 +165,7 @@ function sportsSource({ fetchFn = fetch, now = () => new Date() } = {}) {
         Object.hasOwn(leagues, query.league) && typeof query.period === 'string') {
       const { overlay, league, period } = query;
       const meta = { overlay, league, period, source: 'MLB Stats API', fetchedAt: now().toISOString() };
-      return loadExpansion(query, meta, { leagues, read, teamLabel, invalid, unavailable });
+      return loadExpansion(query, meta, { leagues, read, teamLabel, invalid, unavailable, fetchFn });
     }
     const { league, overlay, period, standing, gamePk } = inputs(query);
     const { sportId, leagueId } = leagues[league];

@@ -80,6 +80,7 @@ function plantillaActivaBSF(sheet) {
 }
 
 function textoResumenBSF(value) {
+  if (value === '') return '(vacío)';
   return String(value).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&');
 }
 
@@ -232,6 +233,11 @@ function cargarDatosDeportivosBSF() {
     });
     if (isPlayer) {
       if (!template.fields.some(field => field.key === 'Titulo')) throw new Error('Falta el título en el catálogo QA.');
+      if (!result.photo?.url || !result.photo.url.startsWith('https://img.mlbstatic.com/mlb-photos/')) {
+        throw new Error('Falta el retrato de la ficha. Reintenta la carga.');
+      }
+      const photo = sheet.getRange('F9');
+      changes.push({ range: photo, current: photo.getValues(), formulas: photo.getFormulas(), proposed: [[result.photo.url]] });
       const range = sheet.getRange('C3');
       changes.push({ range, current: range.getValues(), formulas: range.getFormulas(), proposed: [[playerTitle]] });
     }
@@ -239,6 +245,7 @@ function cargarDatosDeportivosBSF() {
       ? result.game.away + ' ' + result.game.score.join('–') + ' ' + result.game.home
       : result.loaded + ' de ' + result.total + ' filas';
     const details = origin + '\n' + count + (result.summary ? '\n' + result.summary : '') +
+      (isPlayer ? '\n' + result.photo.label : '') +
       (result.missingPoints ? '\nLa API no reportó puntos para todas las filas.' : '') +
       (result.missing?.length ? '\nSin datos de esta API: ' + result.missing.join(', ') + '.' : '') +
       (template.overlayKey === 'overlay_6' ? '\nLos logos del Standing permanecen fijos en Singular.' : '');
@@ -306,7 +313,8 @@ function prepararCapturasBSF() {
       if (textCells.length) sheet.getRangeList(textCells).setBackground('#dceefc');
       if (scores.length) sheet.getRangeList(scores).setBackground('#dceefc').setNumberFormat('0');
       sheet.getRange(height, 1, 1, width).merge()
-        .setValue('Edita las celdas azules. Un campo vacío conserva su valor en QA. Ctrl + Enter inserta un salto en campos multilínea.')
+        .setValue(template.overlayKey === 'overlay_1' ? 'Una nota vacía en B3 borra la nota en el próximo envío manual.' :
+          'Edita las celdas azules. Un campo vacío conserva su valor en QA. Ctrl + Enter inserta un salto en campos multilínea.')
         .setFontColor('#435a6b');
       sheet.setRowHeight(height, 42);
       sheet.addDeveloperMetadata('BSF_QA_READY', '1');

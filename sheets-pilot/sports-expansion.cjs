@@ -83,7 +83,7 @@ function ageInSeason(birthDate, season, fetchedAt) {
   return age >= 15 && age <= 85 ? age : null;
 }
 
-async function loadExpansion(query, meta, { leagues, read, teamLabel, invalid, unavailable, fetchFn }) {
+async function loadExpansion(query, meta, { leagues, read, teamLabel, invalid, unavailable, fetchFn, logoAssets }) {
   validateExtra(query, leagues, invalid);
   const { overlay, league, period, otherLeague, category, group, player, personId, award } = query;
   const cfg = leagues[league];
@@ -173,7 +173,11 @@ async function loadExpansion(query, meta, { leagues, read, teamLabel, invalid, u
           team.divisionGamesBack != null && ('JV ' + team.divisionGamesBack),
           team.runDifferential != null && ('DIF ' + team.runDifferential)].filter(Boolean).join('  ')
       ]);
-      return outcome(4, 4, [block(3, 4, 2, rows)], { summary: 'Norte y Sur · posiciones 7 y 8' });
+      const logos = await logoAssets(slots.map((team, index) => [index, team.team.id]), { allowSvg: true });
+      return outcome(4, 4, [block(3, 4, 2, rows)], {
+        summary: 'Norte y Sur · posiciones 7 y 8',
+        teamLogos: slots.map((_, index) => logos[index])
+      });
     }
     case 'awards': {
       const data = await read('/api/v1/awards/' + award + '/recipients');

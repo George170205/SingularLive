@@ -308,6 +308,24 @@ function cargarDatosDeportivosBSF() {
         if (value) importedImages++;
       }
     }
+    if (overlay === 'overlay_5') {
+      const logoPattern = /^https:\/\/midfield\.mlbstatic\.com\/v1\/team\/[1-9]\d{0,9}\/spots\/256$/;
+      const svgPattern = /^https:\/\/www[.]mlbstatic[.]com\/team-logos\/[1-9]\d{0,9}[.]svg$/;
+      const logos = result.teamLogos;
+      if (!Array.isArray(logos) || logos.length !== 4 ||
+          logos.some(url => url !== '' && (typeof url !== 'string' || !(logoPattern.test(url) || svgPattern.test(url))))) {
+        throw new Error('La API devolvió escudos fuera del formato esperado.');
+      }
+      const range = sheet.getRange('C3:C6');
+      if (sheet.getRange('C2').getValue() === 'Escudo · API') {
+        const previews = logos.map(url => {
+          if (!url) return [''];
+          return svgPattern.test(url) ? ['=HYPERLINK("' + url + '","Ver escudo")'] : ['=IMAGE("' + url + '",1)'];
+        });
+        changes.push({ range, current: range.getValues(), formulas: range.getFormulas(), proposed: previews });
+        importedImages += logos.filter(Boolean).length;
+      }
+    }
     const count = result.game
       ? result.game.away + ' ' + result.game.score.join('–') + ' ' + result.game.home
       : result.loaded + ' de ' + result.total + ' filas';

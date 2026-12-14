@@ -162,7 +162,7 @@ function sportsSource({ fetchFn = fetch, now = () => new Date() } = {}) {
       throw unavailable();
     }
   }
-  async function logoAssets(slots) {
+  async function logoAssets(slots, { allowSvg = false } = {}) {
     const ids = [...new Set(slots.map(([, id]) => id).filter(id => Number.isSafeInteger(id) && id > 0))];
     const icons = await Promise.all(ids.map(async id => {
       const url = 'https://midfield.mlbstatic.com/v1/team/' + id + '/spots/256';
@@ -175,6 +175,13 @@ function sportsSource({ fetchFn = fetch, now = () => new Date() } = {}) {
           if (bytes.byteLength && !hash.startsWith('4963dfc5710e')) return [id, url];
         }
       } catch { /* Los datos deportivos siguen disponibles si el logo no responde. */ }
+      if (allowSvg) {
+        const svg = 'https://www.mlbstatic.com/team-logos/' + id + '.svg';
+        try {
+          const response = await fetchFn(new URL(svg), { method: 'HEAD', redirect: 'error', signal: AbortSignal.timeout(4500) });
+          if (response.ok && response.headers.get('content-type')?.startsWith('image/svg+xml')) return [id, svg];
+        } catch { /* La fila permanece disponible sin escudo. */ }
+      }
       return [id, ''];
     }));
     const byId = new Map(icons);
@@ -185,7 +192,7 @@ function sportsSource({ fetchFn = fetch, now = () => new Date() } = {}) {
         Object.hasOwn(leagues, query.league) && typeof query.period === 'string') {
       const { overlay, league, period } = query;
       const meta = { overlay, league, period, source: 'MLB Stats API', fetchedAt: now().toISOString() };
-      return loadExpansion(query, meta, { leagues, read, teamLabel, invalid, unavailable, fetchFn });
+      return loadExpansion(query, meta, { leagues, read, teamLabel, invalid, unavailable, fetchFn, logoAssets });
     }
     const { league, overlay, period, standing, gamePk } = inputs(query);
     const { sportId, leagueId } = leagues[league];

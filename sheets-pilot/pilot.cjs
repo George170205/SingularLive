@@ -24,8 +24,9 @@ function reportSingularProblem(error) {
 
 const driveImageBase = 'https://lh3.googleusercontent.com/d/';
 
-function playerPhoto(value) {
+function playerPhoto(value, playoffCrest) {
   if (validPortrait(value) || /^https:\/\/midfield\.mlbstatic\.com\/v1\/team\/[1-9]\d{0,9}\/spots\/256$/.test(value)) return value;
+  if (playoffCrest && /^https:\/\/www\.mlbstatic\.com\/team-logos\/[1-9]\d{0,9}\.svg$/.test(value)) return value;
   const match = value.match(/^https:\/\/drive\.google\.com\/(?:file\/d\/([a-zA-Z0-9_-]{10,100})(?:\/(?:view|preview))?(?:\?[^\s#]*)?|(?:thumbnail|open|uc)\?[^\s#]+)$/);
   if (match) {
     const id = match[1] || new URL(value).searchParams.get('id');
@@ -68,10 +69,14 @@ function validate(values, template = pilot) {
   }
 
   const payload = {};
-  for (const [key, { label, required, format, maxLength }] of fields) {
+  for (const [key, { label, required, format, maxLength, playoffCrest }] of fields) {
     const raw = own(values, key) ? values[key] : '';
     if (template.overlayKey === 'overlay_1' && key === 'Line Inferior' && own(values, key) &&
         typeof raw === 'string' && !raw.trim()) {
+      payload[key] = '';
+      continue;
+    }
+    if (playoffCrest && own(values, key) && raw === '') {
       payload[key] = '';
       continue;
     }
@@ -90,7 +95,7 @@ function validate(values, template = pilot) {
       throw problem(400, 'Valor inválido en ' + label + '. Máximo: ' + maxLength + ' caracteres.');
     }
     if (format === 'portrait') {
-      payload[key] = playerPhoto(value);
+      payload[key] = playerPhoto(value, playoffCrest);
       continue;
     }
     if (isDecision) {
@@ -334,6 +339,11 @@ function createPilot({ db, identify, singular, documentId, subId, previewKey, wr
         if (fields.get(key).format === 'portrait') {
           if (after.startsWith(driveImageBase)) {
             return { label: fields.get(key).label, before: 'Imagen actual', after: 'Foto propia de Drive · ' + after.slice(-12, -6) };
+          }
+          if (after === '') return { label: fields.get(key).label, before: 'Imagen actual', after: '(vacío)' };
+          if (after.startsWith('https://www.mlbstatic.com/team-logos/')) {
+            return { label: fields.get(key).label, before: 'Imagen actual',
+              after: 'Logo oficial · ' + after.split('/').pop().replace('.svg', '') };
           }
           if (after.startsWith('https://midfield.mlbstatic.com/')) {
             return { label: fields.get(key).label, before: 'Imagen actual', after: 'Logo oficial · ' + after.split('/')[5] };

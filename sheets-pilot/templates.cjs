@@ -108,7 +108,12 @@ function withImages(template) {
     return { key, label, format: 'portrait', maxLength: 512,
       cells: ['L' + (3 + index)], automatic: 'K' + (3 + index) };
   });
-  return images.length ? { ...template, fields: [...template.fields, ...images] } : template;
+  // Estos nodos pertenecen exclusivamente a la composición de pruebas.
+  const crests = template.overlayKey === 'overlay_5' ? indexed(4, i => ({
+    key: 'Escudo_Equipo_' + i, label: 'Escudo equipo ' + i, format: 'portrait',
+    maxLength: 512, cells: ['C' + (i + 2)], playoffCrest: true
+  })) : [];
+  return images.length ? { ...template, fields: [...template.fields, ...images, ...crests] } : template;
 }
 
 const templates = [pilot, ...overlays.filter(entry => layouts[entry.key]).map(makeTemplate)].map(withImages);

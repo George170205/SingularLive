@@ -290,11 +290,25 @@ function cargarDatosDeportivosBSF() {
       const range = sheet.getRange('C3');
       changes.push({ range, current: range.getValues(), formulas: range.getFormulas(), proposed: [[playerTitle]] });
     }
+    let importedImages = 0;
+    if (sheet.getRange('J2').getValue() === 'Fotos y logos QA') {
+      for (const field of template.fields.filter(item => item.automatic)) {
+        if (!Object.prototype.hasOwnProperty.call(result.images || {}, field.key)) continue;
+        const row = Number(field.automatic.slice(1));
+        if (sheet.getRange(row, 10).getValue() !== field.label) continue;
+        const value = result.images[field.key];
+        if (value !== '' && !/^https:\/\/(img|midfield)[.]mlbstatic[.]com\//.test(value)) continue;
+        const range = sheet.getRange(field.automatic);
+        changes.push({ range, current: range.getValues(), formulas: range.getFormulas(), proposed: [[value]] });
+        if (value) importedImages++;
+      }
+    }
     const count = result.game
       ? result.game.away + ' ' + result.game.score.join('–') + ' ' + result.game.home
       : result.loaded + ' de ' + result.total + ' filas';
     const details = origin + '\n' + count + (result.summary ? '\n' + result.summary : '') +
       (isPlayer ? '\n' + result.photo.label : '') +
+      (importedImages ? '\nImágenes oficiales cargadas: ' + importedImages : '') +
       (isPlayer && sheet.getRange('F9').getDisplayValue().trim()
         ? '\nSe usará la foto de F9. Vacía F9 para usar la foto automática del jugador.' : '') +
       (result.missingPoints ? '\nLa API no reportó puntos para todas las filas.' : '') +

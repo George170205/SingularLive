@@ -90,6 +90,15 @@ async function loadExpansion(query, meta, { leagues, read, teamLabel, invalid, u
   const inLeague = (split, config) => config.leagueId.split(',').includes(str(split.league?.id)) ||
     (config.sportId === 1 && split.league?.id == null && Number(split.sport?.id) === 1);
   const outcome = (total, loaded, blocks, extra) => ({ ...meta, total, loaded, blocks: loaded ? blocks : [], ...extra });
+  async function portraits(picks) {
+    return Object.fromEntries(await Promise.all(picks.map(async ([key, id]) => {
+      if (!Number.isSafeInteger(id) || id < 1) return [key, ''];
+      try {
+        const photo = await findPortrait(id, fetchFn, unavailable);
+        return [key, photo.url.includes('/generic/') ? '' : photo.url];
+      } catch { return [key, '']; }
+    })));
+  }
   const rosterTeamName = team => teamLabel(team, league, 'standing');
   const stats = async (leagueCode, groupName, sortStat, playerPool = 'QUALIFIED') => {
     const config = leagues[leagueCode];
@@ -133,7 +142,8 @@ async function loadExpansion(query, meta, { leagues, read, teamLabel, invalid, u
       return outcome(left.length + right.length, Math.min(left.length, 8) + Math.min(right.length, 8), [
         block(3, 10, 2, toLeaders(left.slice(0, 8), 'hits')),
         block(15, 10, 2, toLeaders(right.slice(0, 8), 'hits'))
-      ], { summary: 'Hits · ' + league + ' (izquierda) y ' + otherLeague + ' (derecha)' });
+      ], { summary: 'Hits · ' + league + ' (izquierda) y ' + otherLeague + ' (derecha)',
+        images: await portraits([['Img_Roel_Ramirez', left[0].player.id]]) });
     }
     case 'standouts': {
       const metrics = group === 'hitting'
@@ -183,14 +193,18 @@ async function loadExpansion(query, meta, { leagues, read, teamLabel, invalid, u
         return [nameOf(a.player), [a.season + ' · ' + (a.name || award), team?.name].filter(Boolean).join('\n')];
       });
       return outcome(recipients.length, rows.length, [block(3, limit, overlay === 'overlay_10' ? 2 : 4, rows)],
-        { summary: award + ' · premiados oficiales hasta ' + period });
+        { summary: award + ' · premiados oficiales hasta ' + period,
+          images: await portraits(overlay === 'overlay_10'
+            ? ['Image 1', 'Imagen2', 'Imagen 3'].map((key, i) => [key, picks[i]?.player?.id])
+            : [['Img_Roel_Ramirez', picks[0]?.player?.id]]) });
     }
     case 'leaders': {
       const [groupName, key] = leaderMetrics[category];
       const splits = await stats(league, groupName, key);
       const rows = toLeaders(splits.slice(0, 10), key);
       return outcome(splits.length, rows.length, [block(overlay === 'overlay_11' ? 3 : 6, 10, 2, rows)],
-        { summary: 'Líderes de ' + category + ' · ' + period });
+        { summary: 'Líderes de ' + category + ' · ' + period,
+          images: await portraits([[overlay === 'overlay_11' ? 'Img' : 'Img_Roel_Ramirez', splits[0]?.player?.id]]) });
     }
     case 'veterans': {
       const result = await read('/api/v1/teams', new URLSearchParams({
@@ -211,7 +225,7 @@ async function loadExpansion(query, meta, { leagues, read, teamLabel, invalid, u
       const eligible = [...players.values()].flatMap(item => {
         const name = nameOf(item.person);
         const age = ageInSeason(item.person.birthDate, period, meta.fetchedAt);
-        return name && age != null ? [{ name, age, team: item.team,
+        return name && age != null ? [{ id: item.person.id, name, age, team: item.team,
           position: translatePositionEs(item.position?.abbreviation || '') }] : [];
       }).sort((a, b) => b.age - a.age || a.name.localeCompare(b.name, 'es'));
       const leading = eligible.slice(0, 10);
@@ -219,7 +233,8 @@ async function loadExpansion(query, meta, { leagues, read, teamLabel, invalid, u
         ? [block(3, 10, 2, leading.map(p => [p.name, p.position])),
           block(3, 10, 1, leading.map(p => [p.age]), 4)]
         : [block(3, 10, 3, leading.map(p => [p.name, rosterTeamName(p.team), p.age]))];
-      return outcome(eligible.length, leading.length, blocks, { summary: 'Veteranos de los rósters activos' });
+      return outcome(eligible.length, leading.length, blocks, { summary: 'Veteranos de los rósters activos',
+        images: overlay === 'overlay_13' ? {} : await portraits([['Img_Roel_Ramirez', leading[0]?.id]]) });
     }
   }
 }

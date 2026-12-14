@@ -25,13 +25,13 @@ function reportSingularProblem(error) {
 const driveImageBase = 'https://lh3.googleusercontent.com/d/';
 
 function playerPhoto(value) {
-  if (validPortrait(value)) return value;
+  if (validPortrait(value) || /^https:\/\/midfield\.mlbstatic\.com\/v1\/team\/[1-9]\d{0,9}\/spots\/256$/.test(value)) return value;
   const match = value.match(/^https:\/\/drive\.google\.com\/(?:file\/d\/([a-zA-Z0-9_-]{10,100})(?:\/(?:view|preview))?(?:\?[^\s#]*)?|(?:thumbnail|open|uc)\?[^\s#]+)$/);
   if (match) {
     const id = match[1] || new URL(value).searchParams.get('id');
     if (/^[a-zA-Z0-9_-]{10,100}$/.test(id || '')) return driveImageBase + id + '=w1920';
   }
-  throw problem(400, 'Pega un enlace de archivo de Google Drive en F9 o deja F9 vacía para usar la foto automática.');
+  throw problem(400, 'Usa un enlace de imagen de Google Drive o el recurso oficial cargado en la hoja.');
 }
 
 async function checkDrivePhoto(url) {
@@ -40,10 +40,10 @@ async function checkDrivePhoto(url) {
   try {
     response = await fetch(url, { method: 'HEAD', redirect: 'error', signal: AbortSignal.timeout(7000) });
   } catch {
-    throw problem(400, 'No se pudo comprobar la foto de Drive. Revisa F9 y vuelve a validar.');
+    throw problem(400, 'No se pudo comprobar una imagen de Drive. Revisa el enlace y vuelve a validar.');
   }
   if (!response.ok || !/^image\/(jpeg|png|webp)(;|$)/i.test(response.headers.get('content-type') || '')) {
-    throw problem(400, 'La imagen de F9 no está disponible sin iniciar sesión. Revisa el acceso o vacía F9.');
+    throw problem(400, 'Una imagen de Drive no está disponible sin iniciar sesión o tiene un formato incompatible.');
   }
 }
 
@@ -164,7 +164,7 @@ function createSingular({ apiBase, token, appId, subId, compositionId, fetchFn =
       const type = String(node?.type ?? '').toLowerCase().replace(/[\s_-]/g, '');
       if (!node) mismatches.set(key, key + ' (ausente del modelo)');
       else if (format === 'portrait' ? type !== 'image' : type !== 'textarea' && !(type === 'text' &&
-        (template !== pilot ? !(cells?.length > 1) : format !== 'multiline'))) {
+        (template.overlayKey !== pilot.overlayKey ? !(cells?.length > 1) : format !== 'multiline'))) {
         mismatches.set(key, key + ' (tipo ' + (type === 'text' ? 'text' : 'incompatible') + ')');
       } else if (typeof snapshot.payload[key] !== 'string') {
         mismatches.set(key, key + ' (valor ' + (own(snapshot.payload, key) ? typeof snapshot.payload[key] : 'ausente') + ')');
@@ -188,9 +188,11 @@ function createSingular({ apiBase, token, appId, subId, compositionId, fetchFn =
     const target = template.subId || subId;
     return {
       async check(values = {}) {
-        if (template.overlayKey === 'overlay_1') await checkDrivePhoto(values.Img_Roel_Ramirez);
+        const links = [...new Set(Object.values(values).filter(value => value.startsWith(driveImageBase)))];
+        await Promise.all(links.map(checkDrivePhoto));
         const result = contract(template, await inspect(), target);
-        const required = template === pilot ? template.fields.map(field => field.key) : Object.keys(values);
+        const required = template.overlayKey === pilot.overlayKey
+          ? [...new Set([...pilot.fields.map(field => field.key), ...Object.keys(values)])] : Object.keys(values);
         const incompatible = required.filter(key => result.mismatches.has(key)).map(key => result.mismatches.get(key));
         if (incompatible.length) throw singularProblem('Campos incompatibles: ' + incompatible.join(', ') + '.');
         for (const [key, value] of Object.entries(values)) {
@@ -256,8 +258,8 @@ function createPilot({ db, identify, singular, documentId, subId, previewKey, wr
   });
   router.use(express.json({ limit: '12kb' }));
   function destination(req) {
-    const key = req.body?.overlay;
-    const template = key === undefined ? pilot : templates.find(item => item.overlayKey === key);
+    const key = req.body?.overlay ?? pilot.overlayKey;
+    const template = templates.find(item => item.overlayKey === key);
     if (!template) throw problem(400, 'La plantilla no está habilitada en QA.');
     return { template, target: template === pilot ? singular : singular.forTemplate(template),
       targetId: template.subId || subId };
@@ -286,17 +288,20 @@ function createPilot({ db, identify, singular, documentId, subId, previewKey, wr
       throw reportSingularProblem(error);
     }
     const requestId = randomUUID();
-    const labels = new Map(template.fields.map(({ key, label }) => [key, label]));
+    const fields = new Map(template.fields.map(field => [field.key, field]));
     const changes = Object.entries(payload).filter(([key, value]) => value !== before.payload[key])
       .map(([key, after]) => {
-        if (template.overlayKey === 'overlay_1' && key === 'Img_Roel_Ramirez') {
+        if (fields.get(key).format === 'portrait') {
           if (after.startsWith(driveImageBase)) {
-            return { label: labels.get(key), before: 'Imagen actual', after: 'Foto propia de Drive · ' + after.slice(-12, -6) };
+            return { label: fields.get(key).label, before: 'Imagen actual', after: 'Foto propia de Drive · ' + after.slice(-12, -6) };
+          }
+          if (after.startsWith('https://midfield.mlbstatic.com/')) {
+            return { label: fields.get(key).label, before: 'Imagen actual', after: 'Logo oficial · ' + after.split('/')[5] };
           }
           const photo = after.includes('/generic/') ? 'Silueta de MLB' : 'Retrato oficial · ' + after.split('/people/')[1].split('/')[0];
-          return { label: labels.get(key), before: 'Imagen actual', after: photo };
+          return { label: fields.get(key).label, before: 'Imagen actual', after: photo };
         }
-        return { label: labels.get(key), before: before.payload[key], after };
+        return { label: fields.get(key).label, before: before.payload[key], after };
       });
     res.json({ requestId, revision: revision(before, payload, req.actor, targetId, requestId, previewKey), changes, status: 'validado' });
   });

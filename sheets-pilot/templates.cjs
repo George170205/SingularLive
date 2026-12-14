@@ -81,5 +81,34 @@ function makeTemplate(entry) {
     sections: layout.map(({ headers, rows }) => ({ headers, rowCount: rows.length })), fields: [...mapped.values()] };
 }
 
-const templates = [pilot, ...overlays.filter(entry => layouts[entry.key]).map(makeTemplate)];
+const imageSlots = {
+  overlay_2: [['Img_Roel_Ramirez', 'Imagen principal']],
+  overlay_3: [['Img_Roel_Ramirez', 'Foto del líder izquierdo']],
+  overlay_4: [['Img_Roel_Ramirez', 'Imagen principal']],
+  overlay_5: [['IMG VS', 'Zona Norte'], ['IMG VS2', 'Zona Sur'], ['central', 'Imagen central']],
+  overlay_6: [['Img_Central', 'Imagen central'], ...indexed(8, i => [i === 1 ? 'Img 1' : 'img ' + i, 'Logo fila ' + i])],
+  overlay_7: [['Img_Central', 'Imagen central'], ...indexed(8, i => ['img' + i, 'Juego ' + Math.ceil(i / 2) + (i % 2 ? ' · visitante' : ' · local')])],
+  overlay_8: [['ImgEquipo 1', 'Logo visitante'], ['ImgEquipo 2', 'Logo local'], ['Img_Central', 'Imagen central']],
+  overlay_9: [['Img_Roel_Ramirez', 'Imagen principal'], ...indexed(10, i => ['img' + i, 'Juego ' + Math.ceil(i / 2) + (i % 2 ? ' · visitante' : ' · local')])],
+  overlay_10: [['Image 1', 'Foto 1'], ['Imagen2', 'Foto 2'], ['Imagen 3', 'Foto 3']],
+  overlay_11: [['Img', 'Foto del líder']],
+  overlay_12: [['Img_Roel_Ramirez', 'Foto del líder']],
+  overlay_13: [['Img_Roel_Ramirez', 'Imagen principal']],
+  overlay_14: [['Img_Roel_Ramirez', 'Foto del premiado más reciente']],
+  overlay_15: [['Img_Roel_Ramirez', 'Foto del primer veterano']],
+  overlay_16: [['Img_Roel_Ramirez', 'Foto del primer jugador']]
+};
+
+function withImages(template) {
+  const keys = new Set(overlays.find(entry => entry.key === template.overlayKey)?.fields
+    .filter(field => field.kind === 'image').map(field => field.key));
+  const images = (imageSlots[template.overlayKey] || []).map(([key, label], index) => {
+    if (!keys.has(key)) throw new Error('Imagen ajena al catálogo: ' + key);
+    return { key, label, format: 'portrait', maxLength: 512,
+      cells: ['L' + (3 + index)], automatic: 'K' + (3 + index) };
+  });
+  return images.length ? { ...template, fields: [...template.fields, ...images] } : template;
+}
+
+const templates = [pilot, ...overlays.filter(entry => layouts[entry.key]).map(makeTemplate)].map(withImages);
 module.exports = { templates, qaTarget };

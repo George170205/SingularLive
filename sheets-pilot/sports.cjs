@@ -1,3 +1,4 @@
+const { createHash } = require('node:crypto');
 const {
   buildOverlay8GameDetailPayload, formatDurationMinutes, formatGameTime, formatIntWithCommas,
   formatSpanishDateUpper, getTeamName, isRainOrPostponed
@@ -71,14 +72,15 @@ function gamesForCapture(games, overlay, league) {
     const suspended = isRainOrPostponed(game);
     const label = /Cancel/i.test(originalStatus) ? 'CANCELADO'
       : /Suspend/i.test(originalStatus) ? 'SUSPENDIDO' : 'POSPUESTO';
+    const clubs = [game.teams?.away?.team?.id, game.teams?.home?.team?.id];
     if (overlay === 'overlay_9') {
-      return [[away + ' EN ' + home, suspended ? label : formatGameTime(game.gameDate, 'BOTH')]];
+      return [{ cells: [away + ' EN ' + home, suspended ? label : formatGameTime(game.gameDate, 'BOTH')], clubs }];
     }
-    if (suspended) return [[away, '', home, '', label]];
+    if (suspended) return [{ cells: [away, '', home, '', label], clubs }];
     if (state.abstractGameState !== 'Final' && !/^(final|game over|completed early)$/i.test(originalStatus)) return [];
     const awayScore = runs(game.teams?.away?.score ?? game.linescore?.teams?.away?.runs);
     const homeScore = runs(game.teams?.home?.score ?? game.linescore?.teams?.home?.runs);
-    return awayScore !== null && homeScore !== null ? [[away, awayScore, home, homeScore, 'VS']] : [];
+    return awayScore !== null && homeScore !== null ? [{ cells: [away, awayScore, home, homeScore, 'VS'], clubs }] : [];
   });
 }
 
@@ -91,7 +93,7 @@ function standingsForCapture(records, withPoints, league) {
     if (!name) return [];
     const stats = [name, row.wins, row.losses, row.winningPercentage, row.gamesBack || '—'];
     if (withPoints) stats.push(row.points);
-    return [stats.map(value => String(value ?? ''))];
+    return [{ cells: stats.map(value => String(value ?? '')), clubs: [row.team.id] }];
   });
 }
 
@@ -160,6 +162,24 @@ function sportsSource({ fetchFn = fetch, now = () => new Date() } = {}) {
       throw unavailable();
     }
   }
+  async function logoAssets(slots) {
+    const ids = [...new Set(slots.map(([, id]) => id).filter(id => Number.isSafeInteger(id) && id > 0))];
+    const icons = await Promise.all(ids.map(async id => {
+      const url = 'https://midfield.mlbstatic.com/v1/team/' + id + '/spots/256';
+      try {
+        const response = await fetchFn(new URL(url), { redirect: 'error', signal: AbortSignal.timeout(4500) });
+        if (response.ok && response.headers.get('content-type') === 'image/png') {
+          const bytes = await response.arrayBuffer();
+          const hash = createHash('sha256').update(Buffer.from(bytes)).digest('hex');
+          // El CDN devuelve una imagen genérica incluso para equipos sin logo.
+          if (bytes.byteLength && !hash.startsWith('4963dfc5710e')) return [id, url];
+        }
+      } catch { /* Los datos deportivos siguen disponibles si el logo no responde. */ }
+      return [id, ''];
+    }));
+    const byId = new Map(icons);
+    return Object.fromEntries(slots.map(([key, id]) => [key, byId.get(id) || '']));
+  }
   return async query => {
     if (query && typeof query === 'object' && !Array.isArray(query) && Object.hasOwn(imports, query.overlay) &&
         Object.hasOwn(leagues, query.league) && typeof query.period === 'string') {
@@ -206,7 +226,10 @@ function sportsSource({ fetchFn = fetch, now = () => new Date() } = {}) {
       const venue = venueLine(game, feed);
       const awayHighlights = highlights(formatted['Description izquierda']);
       const homeHighlights = highlights(formatted['Descipcion derecha']);
-      return { ...meta, gamePk, game: { away, home, score: [awayRuns, homeRuns] }, total: 1, loaded: 1,
+      const images = await logoAssets([
+        ['ImgEquipo 1', game.teams?.away?.team?.id], ['ImgEquipo 2', game.teams?.home?.team?.id]
+      ]);
+      return { ...meta, gamePk, images, game: { away, home, score: [awayRuns, homeRuns] }, total: 1, loaded: 1,
         missing: [!venue && 'estadio', !selected.length && 'decisiones', !awayHighlights && 'destacados del visitante',
           !homeHighlights && 'destacados del local'].filter(Boolean),
         blocks: [
@@ -215,15 +238,20 @@ function sportsSource({ fetchFn = fetch, now = () => new Date() } = {}) {
           { row: 10, column: 2, rows: [[venue]] }
         ] };
     }
-    const rows = standing ? standingsForCapture(data.records, overlay === 'overlay_2', league)
+    const entries = standing ? standingsForCapture(data.records, overlay === 'overlay_2', league)
       : gamesForCapture(games, overlay, league);
+    const rows = entries.map(entry => entry.cells);
     const limit = limits[overlay];
     const width = { overlay_2: 6, overlay_6: 5, overlay_7: 5, overlay_9: 2 }[overlay];
     const blocks = rows.length ? [
       ...(overlay === 'overlay_9' ? [{ row: 3, rows: [[formatSpanishDateUpper(period)]] }] : []),
       { row: overlay === 'overlay_9' ? 6 : 3, rows: pad(rows, limit, width) }
     ] : [];
-    return { ...meta, total: rows.length, loaded: Math.min(rows.length, limit), blocks,
+    const slots = overlay === 'overlay_6'
+      ? Array.from({ length: limit }, (_, i) => [i === 0 ? 'Img 1' : 'img ' + (i + 1), entries[i]?.clubs[0]])
+      : standing ? [] : Array.from({ length: limit * 2 }, (_, i) =>
+        ['img' + (i + 1), entries[Math.floor(i / 2)]?.clubs[i % 2]]);
+    return { ...meta, images: rows.length ? await logoAssets(slots) : {}, total: rows.length, loaded: Math.min(rows.length, limit), blocks,
       missingPoints: overlay === 'overlay_2' && rows.slice(0, limit).some(row => row[5] === '') };
   };
 }

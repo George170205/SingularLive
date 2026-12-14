@@ -5,6 +5,7 @@ function onOpen() {
     .addItem('Verificar conexión', 'verificarConexion')
     .addItem('Consultar plantillas', 'consultarPlantillas')
     .addItem('Preparar capturas QA', 'prepararCapturasBSF')
+    .addItem('Preparar fotos y logos QA', 'prepararImagenesBSF')
     .addItem('Cargar datos deportivos', 'cargarDatosDeportivosBSF')
     .addItem('Validar datos', 'validarCaptura')
     .addItem('Actualizar Singular', 'actualizarSingular')
@@ -52,19 +53,24 @@ function requestBSF(path, body) {
 }
 
 function capturaBSF(sheet, template) {
-  const grid = sheet.getRange('A1:F' + (template.sections
-    ? template.sections.reduce((last, section) => last + section.rowCount + 2, 2) : 10));
+  const grid = sheet.getRange('A1:L' + (template.sections
+    ? Math.max(13, template.sections.reduce((last, section) => last + section.rowCount + 2, 2)) : 13));
   const values = grid.getValues();
   const formulas = grid.getFormulas();
   const result = Object.fromEntries(template.fields.map(field => {
+    if (field.automatic && (values[1][9] !== 'Fotos y logos QA' ||
+        values[Number(field.automatic.slice(1)) - 1][9] !== field.label)) return [field.key, ''];
     const cells = field.cells || [field.cell];
     const items = cells.map(cell => {
       const row = Number(cell.slice(1)) - 1;
       const column = cell.charCodeAt(0) - 65;
       if (formulas[row][column]) throw new Error('Usa un valor literal en ' + cell + '.');
       if (field.format === 'portrait' && !String(values[row][column]).trim()) {
-        if (formulas[7][5]) throw new Error('F8 debe contener el enlace de la foto automática.');
-        return values[7][5];
+        const automatic = field.automatic || 'F8';
+        const autoRow = Number(automatic.slice(1)) - 1;
+        const autoColumn = automatic.charCodeAt(0) - 65;
+        if (formulas[autoRow][autoColumn]) throw new Error('La foto automática debe ser un enlace.');
+        return values[autoRow][autoColumn];
       }
       const value = values[row][column];
       if (typeof value !== 'string' && typeof value !== 'number') throw new Error('Revisa el dato en ' + cell + '.');
@@ -73,11 +79,10 @@ function capturaBSF(sheet, template) {
     });
     return [field.key, cells.length > 1 ? items.join('\n').trimEnd() : items[0]];
   }));
-  return template === BSF.pilot ? { values: result } : { overlay: template.overlayKey, values: result };
+  return { overlay: template.overlayKey, values: result };
 }
 
 function plantillaActivaBSF(sheet) {
-  if (sheet.getName() === BSF.pilot.sheetName) return BSF.pilot;
   const template = requestBSF('plantillas').templates.find(item => item.sheetName === sheet.getName());
   if (!template) throw new Error('Abre una pestaña de captura QA.');
   return template;
@@ -125,6 +130,46 @@ function verificarConexion() {
 function consultarPlantillas() {
   accionBSF(ui => ui.alert(requestBSF('plantillas?verificar=1').templates.map(t =>
     t.sheetName + (t.available === false ? ' · pendiente' : ' · ' + t.fields.length + ' campos')).join('\n')));
+}
+
+function prepararImagenesBSF() {
+  accionBSF(ui => {
+    const templates = requestBSF('plantillas?verificar=1').templates;
+    const book = SpreadsheetApp.getActive();
+    const ready = [];
+    const skipped = [];
+    for (const template of templates) {
+      const sheet = book.getSheetByName(template.sheetName);
+      const photos = template.fields.filter(field => field.format === 'portrait' && field.automatic);
+      if (!sheet || !photos.length) continue;
+      const panel = sheet.getRange('J2:M13');
+      if (panel.getDisplayValues().flat().some(Boolean)) {
+        if (sheet.getRange('J2').getValue() !== 'Fotos y logos QA') skipped.push(template.sheetName);
+        else ready.push(template.sheetName + ' · ' + photos.length);
+        continue;
+      }
+      sheet.setColumnWidth(10, 175).setColumnWidth(11, 175).setColumnWidth(12, 250).setColumnWidth(13, 145);
+      sheet.getRange('J2:M2').setValues([['Fotos y logos QA', 'Desde la API', 'Enlace de Drive', 'Vista previa']])
+        .setBackground('#1e3a50').setFontColor('#ffffff').setFontWeight('bold');
+      for (const photo of photos) {
+        const row = Number(photo.automatic.slice(1));
+        sheet.getRange('J' + row).setValue(photo.label).setBackground('#eef1f4');
+        sheet.getRange('K' + row + ':L' + row).setNumberFormat('@').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+        sheet.getRange('L' + row).setBackground('#dceefc')
+          .setNote('Pega un enlace de Drive accesible sin iniciar sesión. Deja la celda vacía para usar la API.');
+        const link = 'TRIM(IF(L' + row + '="",K' + row + ',L' + row + '))';
+        const official = '^https://(img[.]mlbstatic[.]com/mlb-photos/image/upload/w_426,q_auto:best/v1/people/([0-9]+|generic)/headshot/(milb|67)/current[.]png|midfield[.]mlbstatic[.]com/v1/team/[1-9][0-9]{0,9}/spots/256)$';
+        const drive = '^https://drive[.]google[.]com/(file/d/|thumbnail[?]|open[?]|uc[?])';
+        const direct = '"https://lh3.googleusercontent.com/d/"&REGEXEXTRACT(link,"(?:/file/d/|[?&]id=)([a-zA-Z0-9_-]{10,100})")&"=w1920"';
+        sheet.getRange('M' + row).setFormula('=IFERROR(LET(link,' + link +
+          ',IF(link="","",IF(REGEXMATCH(link,"' + official + '"),IMAGE(link,1),IF(REGEXMATCH(link,"' +
+          drive + '"),IMAGE(' + direct + ',1),"Revisa el enlace")))),"Revisa la imagen")');
+      }
+      ready.push(template.sheetName + ' · ' + photos.length);
+    }
+    ui.alert('Fotos y logos QA', ready.join('\n') + (skipped.length ? '\nEspacio ocupado: ' + skipped.join(', ') : ''),
+      ui.ButtonSet.OK);
+  });
 }
 
 function cargarDatosDeportivosBSF() {

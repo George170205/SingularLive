@@ -403,16 +403,20 @@ function actualizarSingular() {
   accionBSF(ui => {
     const sheet = SpreadsheetApp.getActiveSheet();
     const template = plantillaActivaBSF(sheet);
-    const preview = requestBSF('validar', capturaBSF(sheet, template));
+    const preview = requestBSF('validar', { ...capturaBSF(sheet, template), take: true });
     estadoBSF('validado', preview.changes.length + ' campos con cambios.');
-    if (!preview.changes.length) {
+    const transition = preview.transition;
+    if (!preview.changes.length && !transition?.enter && !transition?.exit.length) {
       ui.alert('El overlay ya contiene los valores indicados.');
       return;
     }
-    const answer = ui.alert('Confirmar envío a QA · ' + template.sheetName, resumenBSF(preview), ui.ButtonSet.YES_NO);
+    const details = [resumenBSF(preview)];
+    if (transition?.exit.length) details.push('Salen de QA · ' + transition.exit.join(', '));
+    if (transition?.enter) details.push('Entra en QA · ' + template.sheetName);
+    const answer = ui.alert('Confirmar envío a QA · ' + template.sheetName, details.join('\n\n'), ui.ButtonSet.YES_NO);
     if (answer !== ui.Button.YES) return;
     const result = requestBSF('actualizar', {
-      requestId: preview.requestId, revision: preview.revision, ...capturaBSF(sheet, template)
+      requestId: preview.requestId, revision: preview.revision, ...capturaBSF(sheet, template), take: true
     });
     estadoBSF(result.status, result.message);
     ui.alert(result.message);

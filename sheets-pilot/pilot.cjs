@@ -174,23 +174,30 @@ function createSingular({ apiBase, token, appId, subId, compositionId, fetchFn =
     }
     return { snapshot, supported, mismatches };
   }
-  async function patch(payload, target) {
+  async function patch(instructions) {
     const result = await request('/control', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify([{ subCompositionId: target, payload }])
+      body: JSON.stringify(instructions)
     });
     if (result.success !== true) {
       throw Object.assign(new Error('Confirmación de Singular'), { rejected: result.success === false });
     }
   }
+  function activeOverlays(control, managed, target) {
+    const ids = new Set(managed.map(item => item.subId || subId));
+    return control.filter(item => !item?.mainComposition && ids.has(item?.subCompositionId) &&
+      item.subCompositionId !== target && item.state === 'In').map(item => item.subCompositionId).sort();
+  }
+
   function forTemplate(template) {
     const target = template.subId || subId;
     return {
-      async check(values = {}) {
+      async check(values = {}, managed) {
         const links = [...new Set(Object.values(values).filter(value => value.startsWith(driveImageBase)))];
         await Promise.all(links.map(checkDrivePhoto));
-        const result = contract(template, await inspect(), target);
+        const data = await inspect();
+        const result = contract(template, data, target);
         const required = template.overlayKey === pilot.overlayKey
           ? [...new Set([...pilot.fields.map(field => field.key), ...Object.keys(values)])] : Object.keys(values);
         const incompatible = required.filter(key => result.mismatches.has(key)).map(key => result.mismatches.get(key));
@@ -201,10 +208,18 @@ function createSingular({ apiBase, token, appId, subId, compositionId, fetchFn =
           }
         }
         if (!result.supported.size) throw singularProblem('La plantilla carece de campos de texto compatibles.');
-        return result.snapshot;
+        return managed ? { ...result.snapshot, active: activeOverlays(data.control, managed, target) } : result.snapshot;
       },
-      async read() { return controlSnapshot(await request('/control'), target); },
-      patch: values => patch(values, target)
+      async read(managed) {
+        const control = await request('/control');
+        const snapshot = controlSnapshot(control, target);
+        return managed ? { ...snapshot, active: activeOverlays(control, managed, target) } : snapshot;
+      },
+      patch: values => patch([{ subCompositionId: target, payload: values }]),
+      take: (active, enter) => patch([
+        ...active.map(id => ({ subCompositionId: id, state: 'Out' })),
+        ...(enter ? [{ subCompositionId: target, state: 'In' }] : [])
+      ])
     };
   }
   async function catalogue(templates) {
@@ -228,7 +243,7 @@ function createSingular({ apiBase, token, appId, subId, compositionId, fetchFn =
 function revision(snapshot, payload, actor, subId, requestId, previewKey) {
   const ordered = Object.entries(snapshot.payload).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
   return createHmac('sha256', previewKey)
-    .update(JSON.stringify([actor, subId, requestId, snapshot.state, ordered, payload])).digest('hex');
+    .update(JSON.stringify([actor, subId, requestId, snapshot.state, ordered, payload, snapshot.active])).digest('hex');
 }
 
 function createPilot({ db, identify, singular, documentId, subId, previewKey, writesEnabled = false, templates = [pilot],
@@ -259,10 +274,12 @@ function createPilot({ db, identify, singular, documentId, subId, previewKey, wr
   router.use(express.json({ limit: '12kb' }));
   function destination(req) {
     const key = req.body?.overlay ?? pilot.overlayKey;
+    const take = req.body?.take;
+    if (take !== undefined && typeof take !== 'boolean') throw problem(400, 'Revisa el modo de envío a QA.');
     const template = templates.find(item => item.overlayKey === key);
     if (!template) throw problem(400, 'La plantilla no está habilitada en QA.');
     return { template, target: template === pilot ? singular : singular.forTemplate(template),
-      targetId: template.subId || subId };
+      targetId: template.subId || subId, managed: take ? templates : undefined };
   }
   router.get('/plantillas', async (req, res) => {
     if (req.query.verificar !== '1' || !singular.catalogue) return res.json({ templates });
@@ -280,10 +297,10 @@ function createPilot({ db, identify, singular, documentId, subId, previewKey, wr
   router.get('/historial', (req, res) => res.json({ history: history.all() }));
   if (loadSports) router.post('/cargar-datos', async (req, res) => res.json(await loadSports(req.body)));
   router.post('/validar', async (req, res) => {
-    const { template, target, targetId } = destination(req);
+    const { template, target, targetId, managed } = destination(req);
     const payload = validate(req.body?.values, template);
     let before;
-    try { before = await target.check(payload); } catch (error) {
+    try { before = await target.check(payload, managed); } catch (error) {
       if (error.status === 400) throw error;
       throw reportSingularProblem(error);
     }
@@ -303,17 +320,22 @@ function createPilot({ db, identify, singular, documentId, subId, previewKey, wr
         }
         return { label: fields.get(key).label, before: before.payload[key], after };
       });
-    res.json({ requestId, revision: revision(before, payload, req.actor, targetId, requestId, previewKey), changes, status: 'validado' });
+    const transition = managed ? {
+      enter: before.state !== 'In',
+      exit: before.active.map(id => managed.find(item => (item.subId || subId) === id).sheetName)
+    } : undefined;
+    res.json({ requestId, revision: revision(before, payload, req.actor, targetId, requestId, previewKey),
+      changes, transition, status: 'validado' });
   });
   router.post('/actualizar', async (req, res) => {
     if (!writesEnabled) throw problem(403, 'La copia de pruebas está en modo de solo lectura.');
     const { requestId, revision: expected, values } = req.body || {};
-    if (Object.keys(req.body || {}).some(key => !['requestId', 'revision', 'values', 'overlay'].includes(key)) ||
+    if (Object.keys(req.body || {}).some(key => !['requestId', 'revision', 'values', 'overlay', 'take'].includes(key)) ||
         typeof requestId !== 'string' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/.test(requestId) ||
         typeof expected !== 'string' || !/^[\da-f]{64}$/.test(expected)) {
       throw problem(400, 'Falta una vista previa válida.');
     }
-    const { template, target, targetId } = destination(req);
+    const { template, target, targetId, managed } = destination(req);
     const payload = validate(values, template);
     const previous = find.get(requestId);
     if (previous) {
@@ -332,7 +354,7 @@ function createPilot({ db, identify, singular, documentId, subId, previewKey, wr
       res.status(httpStatus).json({ id: requestId, status, message });
     }
     let before;
-    try { before = await target.check(payload); } catch {
+    try { before = await target.check(payload, managed); } catch {
       return finish('error', 'No se pudo verificar la copia de Singular.', 502);
     }
     const current = revision(before, payload, req.actor, targetId, requestId, previewKey);
@@ -340,21 +362,39 @@ function createPilot({ db, identify, singular, documentId, subId, previewKey, wr
       return finish('error', 'La captura o el overlay cambió. Genera otra vista previa.', 409);
     }
     const delta = Object.fromEntries(Object.entries(payload).filter(([key, value]) => before.payload[key] !== value));
-    if (!Object.keys(delta).length) return finish('validado', 'El overlay ya contiene los valores indicados.', 200);
-    try { await target.patch(delta); } catch (error) {
-      if (error.rejected) return finish('error', 'Singular rechazó la actualización.', 502);
-      // Una respuesta perdida puede ocultar un cambio aplicado. Se verifica con una lectura.
+    const hasChanges = Object.keys(delta).length > 0;
+    const needsTake = managed && (before.state !== 'In' || before.active.length > 0);
+    if (!hasChanges && !needsTake) return finish('validado', 'El overlay ya contiene los valores indicados.', 200);
+    if (hasChanges) {
+      try { await target.patch(delta); } catch (error) {
+        if (error.rejected) return finish('error', 'Singular rechazó la actualización.', 502);
+        // Una respuesta perdida puede ocultar un cambio aplicado. Se verifica con una lectura.
+      }
+    }
+    const expectedPayload = { ...before.payload, ...delta };
+    let after = before;
+    if (hasChanges) {
+      try { after = await target.read(managed); } catch { after = null; }
+      if (!after || after.state !== before.state || !isDeepStrictEqual(after.payload, expectedPayload)) {
+        return finish('error', 'Resultado sin verificar. Revisa la copia y genera otra vista previa antes de reintentar.', 502);
+      }
+    }
+    if (!needsTake && (!managed || isDeepStrictEqual(after.active, before.active))) {
+      return finish('enviado', 'Actualización verificada en Singular.', 200);
+    }
+    if (!isDeepStrictEqual(after.active, before.active)) {
+      return finish('error', 'Cambió el overlay activo. Genera otra vista previa.', 409);
+    }
+    try { await target.take(before.active, before.state !== 'In'); } catch (error) {
+      if (error.rejected) return finish('error', 'Singular rechazó la transición. Revisa el Output de QA.', 502);
     }
     try {
-      const after = await target.read();
-      if (after.state === before.state &&
-          isDeepStrictEqual(after.payload, { ...before.payload, ...delta })) {
-        return finish('enviado', 'Actualización verificada en Singular.', 200);
+      const staged = await target.read(managed);
+      if (staged.state === 'In' && !staged.active.length && isDeepStrictEqual(staged.payload, expectedPayload)) {
+        return finish('enviado', 'Datos verificados y overlay al aire en QA.', 200);
       }
-    } catch {
-      // El resultado queda registrado como incierto para inspección manual.
-    }
-    return finish('error', 'Resultado sin verificar. Revisa la copia y genera otra vista previa antes de reintentar.', 502);
+    } catch { /* Se informa el resultado incierto al operador. */ }
+    return finish('error', 'Transición sin verificar. Revisa el Output de QA antes de reintentar.', 502);
   });
   router.use((error, req, res, next) => {
     if (res.headersSent) return next(error);

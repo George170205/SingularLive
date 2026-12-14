@@ -79,6 +79,17 @@ function validate(values, template = pilot) {
       payload[key] = playerPhoto(value);
       continue;
     }
+    if (template.overlayKey === pilot.overlayKey && (key === 'PG-PD' || key === 'jugadores')) {
+      // Las cajas de Singular son independientes. El carácter invisible conserva
+      // la sangría y las filas vacías cuando el renderizador recorta espacios.
+      const blank = '\u200B';
+      const indent = key === 'jugadores' ? blank + '\u00A0'.repeat(3) : '';
+      payload[key] = normalized.split('\n').map(line => {
+        const text = line.trim();
+        return text ? indent + text : blank;
+      }).join('\n');
+      continue;
+    }
     if (template.overlayKey === 'overlay_1' && key === 'Titulo') {
       const parts = value.split('|').map(part => part.trim().replace(/&/g, '&amp;'));
       if (parts.length !== 2 || parts.some(part => !part)) throw problem(400, 'Usa Jugador | Liga en C3.');

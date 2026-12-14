@@ -64,6 +64,14 @@ function capturaBSF(sheet, template) {
     const items = cells.map(cell => {
       const row = Number(cell.slice(1)) - 1;
       const column = cell.charCodeAt(0) - 65;
+      if (field.playoffCrest) {
+        const formula = formulas[row][column];
+        if (!formula && values[row][column] === '') return '';
+        const match = formula.match(/^=IMAGE\("([^"]+)",1\)$/i) ||
+          formula.match(/^=HYPERLINK\("([^"]+)","Ver escudo"\)$/i);
+        if (!match) throw new Error('Vuelve a cargar el escudo automático en ' + cell + '.');
+        return match[1];
+      }
       if (formulas[row][column]) throw new Error('Usa un valor literal en ' + cell + '.');
       if (field.format === 'portrait' && !String(values[row][column]).trim()) {
         const automatic = field.automatic || 'F8';
@@ -88,7 +96,8 @@ function capturaBSF(sheet, template) {
 }
 
 function plantillaActivaBSF(sheet) {
-  const template = requestBSF('plantillas').templates.find(item => item.sheetName === sheet.getName());
+  const route = sheet.getName() === 'Playoffs de ocho equipos' ? 'plantillas?verificar=1' : 'plantillas';
+  const template = requestBSF(route).templates.find(item => item.sheetName === sheet.getName());
   if (!template) throw new Error('Abre una pestaña de captura QA.');
   return template;
 }

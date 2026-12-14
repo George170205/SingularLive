@@ -4,7 +4,7 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "start": "node sheets-pilot/server.cjs"
+    "start": "node init && node sheets-pilot/server.cjs"
   },
   "engines": {
     "node": ">=22"

@@ -65,7 +65,8 @@ function makeTemplate(entry) {
       for (const [column, spec] of cells.entries()) {
         if (!knownFields.has(spec.key)) throw new Error('Campo ajeno al catálogo: ' + entry.key + ' / ' + spec.key);
         const address = String.fromCharCode(65 + column) + row;
-        const value = mapped.get(spec.key) || { ...spec, maxLength: spec.format === 'score' ? 3 : 240, cells: [] };
+        const format = spec.format === 'line' && !['Titulo', 'Line Inferior'].includes(spec.key) ? 'multiline' : spec.format;
+        const value = mapped.get(spec.key) || { ...spec, format, maxLength: spec.format === 'score' ? 3 : 240, cells: [] };
         value.cells.push(address);
         mapped.set(spec.key, value);
       }

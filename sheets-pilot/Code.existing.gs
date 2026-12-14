@@ -74,10 +74,15 @@ function capturaBSF(sheet, template) {
       }
       const value = values[row][column];
       if (typeof value !== 'string' && typeof value !== 'number') throw new Error('Revisa el dato en ' + cell + '.');
-      if (cells.length > 1 && /[\r\n]/.test(String(value))) throw new Error('Captura una sola línea por fila en ' + cell + '.');
+      if (cells.length > 1 && /[\r\n]/.test(String(value))) {
+        throw new Error('En esta tabla usa una fila por registro. Deja una fila vacía para separar registros. Celda ' + cell + '.');
+      }
       return value;
     });
-    return [field.key, cells.length > 1 ? items.join('\n').trimEnd() : items[0]];
+    if (cells.length > 1) {
+      while (items[items.length - 1] === '') items.pop();
+    }
+    return [field.key, cells.length > 1 ? items.join('\n') : items[0]];
   }));
   return { overlay: template.overlayKey, values: result };
 }

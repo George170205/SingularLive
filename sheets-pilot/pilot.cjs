@@ -47,6 +47,19 @@ async function checkDrivePhoto(url) {
   }
 }
 
+function preserveTextSpacing(value) {
+  // Evita que Singular recorte sangrías o colapse renglones vacíos.
+  const anchor = '\u200B';
+  return value.split('\n').map(line => {
+    if (!line.trim()) return anchor;
+    return line.replace(/^ +| +$| {2,}/g, (spaces, offset) => {
+      const before = offset === 0 ? anchor : '';
+      const after = offset + spaces.length === line.length ? anchor : '';
+      return before + '\u00A0'.repeat(spaces.length) + after;
+    });
+  }).join('\n');
+}
+
 function validate(values, template = pilot) {
   const fields = new Map(template.fields.map(field => [field.key, field]));
   if (!values || typeof values !== 'object' || Array.isArray(values) ||
@@ -55,7 +68,7 @@ function validate(values, template = pilot) {
   }
 
   const payload = {};
-  for (const [key, { label, required, format, maxLength, cells }] of fields) {
+  for (const [key, { label, required, format, maxLength }] of fields) {
     const raw = own(values, key) ? values[key] : '';
     if (template.overlayKey === 'overlay_1' && key === 'Line Inferior' && own(values, key) &&
         typeof raw === 'string' && !raw.trim()) {
@@ -66,11 +79,12 @@ function validate(values, template = pilot) {
     const validType = typeof raw === 'string' || (format === 'score' && typeof raw === 'number');
     if (!validType) throw problem(400, 'Tipo inválido en ' + label + '.');
     const normalized = String(raw).replace(/\r\n?/g, '\n');
-    const value = cells?.length > 1
-      ? normalized.split('\n').map(line => line.trim()).join('\n').trimEnd()
-      : normalized.trim();
+    const isTitle = template.overlayKey === 'overlay_1' && key === 'Titulo';
+    const isDecision = template.overlayKey === pilot.overlayKey && (key === 'PG-PD' || key === 'jugadores');
+    const text = format !== 'score' && format !== 'portrait' && !isTitle;
+    const value = text && !isDecision ? normalized : normalized.trim();
     if (!value.trim() && !required) continue;
-    if (!value || [...value].length > maxLength || /[<>\u0000-\u0009\u000b-\u001f\u007f]/u.test(value) ||
+    if (!value.trim() || [...value].length > maxLength || /[<>\u0000-\u0009\u000b-\u001f\u007f]/u.test(value) ||
         (format !== 'multiline' && value.includes('\n')) ||
         (format === 'score' && !/^(0|[1-9][0-9]{0,2})$/.test(value))) {
       throw problem(400, 'Valor inválido en ' + label + '. Máximo: ' + maxLength + ' caracteres.');
@@ -79,9 +93,7 @@ function validate(values, template = pilot) {
       payload[key] = playerPhoto(value);
       continue;
     }
-    if (template.overlayKey === pilot.overlayKey && (key === 'PG-PD' || key === 'jugadores')) {
-      // Las cajas de Singular son independientes. El carácter invisible conserva
-      // la sangría y las filas vacías cuando el renderizador recorta espacios.
+    if (isDecision) {
       const blank = '\u200B';
       const indent = key === 'jugadores' ? blank + '\u00A0'.repeat(3) : '';
       payload[key] = normalized.split('\n').map(line => {
@@ -90,30 +102,14 @@ function validate(values, template = pilot) {
       }).join('\n');
       continue;
     }
-    if (template.overlayKey === pilot.overlayKey &&
-        (key === 'Description izquierda' || key === 'Descipcion derecha')) {
-      if ([...normalized].length > maxLength || /[\u0000-\u0009\u000b-\u001f\u007f]/u.test(normalized)) {
-        throw problem(400, 'Valor inválido en ' + label + '. Máximo: ' + maxLength + ' caracteres.');
-      }
-      const blank = '\u200B';
-      payload[key] = normalized.split('\n').map(line => {
-        if (!line.trim()) return blank;
-        return line.replace(/^ +| +$| {2,}/g, (spaces, offset) => {
-          const before = offset === 0 ? blank : '';
-          const after = offset + spaces.length === line.length ? blank : '';
-          return before + '\u00A0'.repeat(spaces.length) + after;
-        });
-      }).join('\n');
-      continue;
-    }
-    if (template.overlayKey === 'overlay_1' && key === 'Titulo') {
+    if (isTitle) {
       const parts = value.split('|').map(part => part.trim().replace(/&/g, '&amp;'));
       if (parts.length !== 2 || parts.some(part => !part)) throw problem(400, 'Usa Jugador | Liga en C3.');
       payload[key] = buildTitleHtml(parts[0], parts[1]);
     } else if (template.overlayKey === 'overlay_1' && key === 'Line Inferior') {
-      payload[key] = '<html><span style="font-size:40%">' + value.replace(/&/g, '&amp;') + '</span></html>';
+      payload[key] = '<html><span style="font-size:40%">' + preserveTextSpacing(value).replace(/&/g, '&amp;') + '</span></html>';
     } else {
-      payload[key] = value;
+      payload[key] = text ? preserveTextSpacing(value) : value;
     }
   }
   return payload;

@@ -90,6 +90,22 @@ function validate(values, template = pilot) {
       }).join('\n');
       continue;
     }
+    if (template.overlayKey === pilot.overlayKey &&
+        (key === 'Description izquierda' || key === 'Descipcion derecha')) {
+      if ([...normalized].length > maxLength || /[\u0000-\u0009\u000b-\u001f\u007f]/u.test(normalized)) {
+        throw problem(400, 'Valor inválido en ' + label + '. Máximo: ' + maxLength + ' caracteres.');
+      }
+      const blank = '\u200B';
+      payload[key] = normalized.split('\n').map(line => {
+        if (!line.trim()) return blank;
+        return line.replace(/^ +| +$| {2,}/g, (spaces, offset) => {
+          const before = offset === 0 ? blank : '';
+          const after = offset + spaces.length === line.length ? blank : '';
+          return before + '\u00A0'.repeat(spaces.length) + after;
+        });
+      }).join('\n');
+      continue;
+    }
     if (template.overlayKey === 'overlay_1' && key === 'Titulo') {
       const parts = value.split('|').map(part => part.trim().replace(/&/g, '&amp;'));
       if (parts.length !== 2 || parts.some(part => !part)) throw problem(400, 'Usa Jugador | Liga en C3.');
